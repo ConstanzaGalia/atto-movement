@@ -16,8 +16,8 @@ const LINE1_COUNT = TRAIL_PHRASE_LINES[0].letters.length
 const LINE2_LETTERS = TRAIL_PHRASE_LINES[1].letters
 const RUN_START_X = LINE2_LETTERS[0].x1
 const RUN_END_X = LINE2_LETTERS[LINE2_LETTERS.length - 1].x2
-const RUNNER_LEAD = 48
-const RUNNER_SCALE = 1.55
+const RUNNER_LEAD = 52
+const RUNNER_SCALE = 1.08
 
 function runEase(t: number) {
   const sine = -(Math.cos(Math.PI * t) - 1) / 2
@@ -38,9 +38,9 @@ function poseRunner(root: SVGGElement, now: number, striding: boolean) {
   const gait = striding ? (now / 1000) * Math.PI * 2 * 2.25 : 0.55
   const s = Math.sin(gait)
   const bob = striding ? -3.5 * Math.abs(s) : 0
-  const lean = 10 + (striding ? 2.8 * s : 0)
+  const lean = 6 + (striding ? 2.8 * s : 0)
   const bobEl = root.querySelector('[data-part="bob"]')
-  bobEl?.setAttribute("transform", `translate(0 ${bob}) rotate(${lean} 10 -18)`)
+  bobEl?.setAttribute("transform", `translate(0 ${bob}) rotate(${lean} 12 -34)`)
 
   const useA = s >= 0
   root.querySelector('[data-frame="a"]')?.setAttribute("opacity", useA ? "1" : "0")
@@ -177,7 +177,12 @@ export function TrailPhrase({ className }: { className?: string }) {
           TRAIL NOTE // ATTO
         </text>
 
-        <TrailTopoLayer groundY={GROUND_Y} viewW={VIEW_W} />
+        <TrailTopoLayer
+          patternId={`topo-${uid}`}
+          groundY={GROUND_Y}
+          viewW={VIEW_W}
+          viewH={VIEW_H}
+        />
 
         <g ref={glyphsRef}>
           {TRAIL_PHRASE_LINES.flatMap((line, li) =>
