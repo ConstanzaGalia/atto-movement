@@ -17,7 +17,7 @@ const LINE2_LETTERS = TRAIL_PHRASE_LINES[1].letters
 const RUN_START_X = LINE2_LETTERS[0].x1
 const RUN_END_X = LINE2_LETTERS[LINE2_LETTERS.length - 1].x2
 const RUNNER_LEAD = 40
-const RUNNER_SIZE = 96
+const RUNNER_SIZE = 108
 
 function runEase(t: number) {
   const sine = -(Math.cos(Math.PI * t) - 1) / 2
@@ -64,7 +64,7 @@ export function TrailPhrase({ className }: { className?: string }) {
     let raf = 0
     let start: number | null = null
     let playing = false
-    const runnerH = RUNNER_SIZE * 1.15
+    const runnerH = RUNNER_SIZE
 
     const syncLottie = (shouldPlay: boolean) => {
       if (lottiePlayingRef.current === shouldPlay) return
@@ -236,18 +236,21 @@ export function TrailPhrase({ className }: { className?: string }) {
 
         <div
           ref={runnerRef}
-          className="pointer-events-none absolute left-0 top-0 z-10 will-change-transform"
-          style={{ width: RUNNER_SIZE, height: RUNNER_SIZE * 1.15 }}
+          className="pointer-events-none absolute left-0 top-0 z-10 overflow-visible bg-transparent will-change-transform"
+          style={{ width: RUNNER_SIZE, height: RUNNER_SIZE }}
           aria-hidden
         >
           <DotLottieReact
             dotLottieRefCallback={(inst) => {
               dotLottieRef.current = inst
             }}
-            src="/runner-trail.lottie"
+            src="/lf30-runner.lottie"
             loop
             autoplay={false}
-            style={{ width: RUNNER_SIZE, height: RUNNER_SIZE * 1.15 }}
+            backgroundColor="#00000000"
+            speed={1.08}
+            layout={{ fit: "contain", align: [0.5, 1] }}
+            style={{ width: RUNNER_SIZE, height: RUNNER_SIZE, background: "transparent" }}
             renderConfig={{ autoResize: true }}
           />
         </div>
