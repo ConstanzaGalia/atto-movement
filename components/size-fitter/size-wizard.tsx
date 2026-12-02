@@ -63,9 +63,11 @@ const underlineInput =
 function GarmentVisual({
   productImage,
   productName,
+  kind,
 }: {
   productImage?: string | null
   productName?: string
+  kind: GarmentKind
 }) {
   return (
     <div className="flex items-end justify-center min-h-[180px] md:min-h-[280px] bg-white">
@@ -77,7 +79,7 @@ function GarmentVisual({
         />
       ) : (
         <div className="w-40 md:w-56">
-          <PreviewFigure />
+          <PreviewFigure kind={kind} />
         </div>
       )}
     </div>
@@ -138,7 +140,7 @@ export function SizeWizard({
     <div className="flex flex-col min-h-[420px]">
       {step === "medidas" && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center flex-1">
-          <GarmentVisual productImage={productImage} productName={productName} />
+          <GarmentVisual productImage={productImage} productName={productName} kind={kind} />
           <div className="space-y-6">
             <div>
               <h2 className="font-headline-sm uppercase text-black mb-1">Tus medidas</h2>
@@ -285,7 +287,7 @@ export function SizeWizard({
 
       {step === "resultado" && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center flex-1 py-4">
-          <GarmentVisual productImage={productImage} productName={productName} />
+          <GarmentVisual productImage={productImage} productName={productName} kind={kind} />
           <div className="space-y-4">
             <p className="font-technical-micro text-atto-secondary">
               TALLE SUGERIDO · {KIND_LABELS[kind].toUpperCase()}

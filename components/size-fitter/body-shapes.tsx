@@ -1,7 +1,7 @@
 "use client"
 
 import type { ReactNode } from "react"
-import type { ChestShape, HipShape, WaistShape } from "@/lib/size-guide"
+import type { ChestShape, GarmentKind, HipShape, WaistShape } from "@/lib/size-guide"
 
 const ACCENT = "#6BAFD9"
 
@@ -77,11 +77,16 @@ function ShapeFrame({
   )
 }
 
-export function PreviewFigure() {
+const PREVIEW_SRC: Record<GarmentKind, string> = {
+  remeras: "/size-fitter/preview-remera.jpg",
+  shorts: "/size-fitter/preview-shorts.jpg",
+}
+
+export function PreviewFigure({ kind = "remeras" }: { kind?: GarmentKind }) {
   return (
     <img
-      src="/size-fitter/preview-dressform.jpg"
-      alt=""
+      src={PREVIEW_SRC[kind]}
+      alt={kind === "shorts" ? "Shorts" : "Remera"}
       className="w-full h-auto max-h-[380px] object-contain"
     />
   )
