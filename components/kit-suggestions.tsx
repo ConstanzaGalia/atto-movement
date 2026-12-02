@@ -30,7 +30,7 @@ export function KitSuggestions({
   if (suggestions.length === 0) return null
 
   return (
-    <section className="lg:col-span-12 bg-surface-container-low px-4 sm:px-6 py-10 -mx-4 lg:mx-0 lg:px-8">
+    <section className="relative z-10 bg-surface-container-low px-4 sm:px-6 py-10 -mx-4 lg:mx-0 lg:px-8">
       <div className="flex items-end justify-between gap-4 mb-8 border-b border-surface-container-high pb-4">
         <div>
           <p className="font-technical-micro text-atto-secondary mb-1">
