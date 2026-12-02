@@ -90,7 +90,7 @@ export function PreviewFigure() {
 export function ChestShapeFigure({ variant }: { variant: ChestShape }) {
   const kind = { recto: "flat", medio: "soft", ancho: "round" }[variant] as "flat" | "soft" | "round"
   return (
-    <ShapeFrame src={CHEST_SRC[variant]} alt={`Pecho ${variant}`}>
+    <ShapeFrame src={CHEST_SRC[variant]} alt={`Pecho ${variant}`} flip>
       <AccentMark kind={kind} x={168} y1={70} y2={150} />
     </ShapeFrame>
   )
