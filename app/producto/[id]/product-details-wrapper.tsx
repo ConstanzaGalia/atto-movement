@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { ProductVariantSelector } from "@/components/product-variant-selector"
 import { ProductImageWrapper } from "./product-image-wrapper"
+import { KitSuggestions } from "@/components/kit-suggestions"
 import { SpecCell } from "@/components/atto/spec-cell"
 import { usePromotions } from "@/contexts/promotions-context"
 import { FlaskConical } from "lucide-react"
@@ -12,6 +13,7 @@ import {
   TEST_ALTITUDE,
   TEST_ELEVATION_GAIN,
 } from "@/lib/brand"
+import { variantMatchingColor, type KitCandidate } from "@/lib/kit-suggestions"
 
 type Variant = {
   id: string
@@ -55,6 +57,8 @@ export function ProductDetailsWrapper({
   extraImages = [],
   hasStock,
   totalStock,
+  kitCandidates = [],
+  initialColor = null,
 }: {
   product: Product & { categories?: Category | null }
   category: Category | null
@@ -63,10 +67,13 @@ export function ProductDetailsWrapper({
   extraImages?: ExtraImage[]
   hasStock: boolean
   totalStock: number
+  kitCandidates?: KitCandidate[]
+  initialColor?: string | null
 }) {
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(
-    variants.length > 0 ? variants[0].id : null
+    variantMatchingColor(variants, initialColor)?.id ?? (variants.length > 0 ? variants[0].id : null)
   )
+  const selectedVariant = variants.find((variant) => variant.id === selectedVariantId)
   const promotions = usePromotions()
   const { finalPrice, label } = promotions
     ? promotions.getDiscountedPrice(product.id, product.price)
@@ -186,6 +193,13 @@ export function ProductDetailsWrapper({
           />
         </div>
       </div>
+      <KitSuggestions
+        currentId={product.id}
+        categorySlug={category?.slug ?? product.categories?.slug}
+        categoryName={category?.name ?? product.categories?.name}
+        selectedColor={selectedVariant?.color}
+        candidates={kitCandidates}
+      />
     </>
   )
 }

@@ -2,17 +2,49 @@ import { createClient } from "@/lib/supabase/server"
 import { notFound } from "next/navigation"
 import { ProductDetailsWrapper } from "./product-details-wrapper"
 import Link from "next/link"
-import Image from "next/image"
-import { ArrowLeft, Plus } from "lucide-react"
+import { ArrowLeft } from "lucide-react"
 import { computeStockFromSizes, isProductSetupComplete } from "@/lib/product-setup"
 import { AttoTelemetryBar } from "@/components/atto/atto-telemetry-bar"
+import type { KitCandidate, KitVariant } from "@/lib/kit-suggestions"
+
+type CategoryRow = { name: string; slug: string } | { name: string; slug: string }[] | null
+
+function asCategory(value: CategoryRow): { name: string; slug: string } | null {
+  if (!value) return null
+  return Array.isArray(value) ? value[0] ?? null : value
+}
+
+function mapKitCandidate(row: {
+  id: string
+  name: string
+  price: number
+  image_url: string | null
+  stock: number
+  categories: CategoryRow
+  product_variants: KitVariant[] | null
+}): KitCandidate {
+  const category = asCategory(row.categories)
+  return {
+    id: row.id,
+    name: row.name,
+    price: Number(row.price),
+    image_url: row.image_url,
+    stock: Number(row.stock) || 0,
+    categorySlug: category?.slug ?? null,
+    categoryName: category?.name ?? null,
+    variants: row.product_variants ?? [],
+  }
+}
 
 export default async function ProductoPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>
+  searchParams: Promise<{ color?: string }>
 }) {
   const { id } = await params
+  const { color: initialColor } = await searchParams
   const supabase = await createClient()
 
   const { data: product } = await supabase
@@ -52,12 +84,16 @@ export default async function ProductoPage({
     .eq("product_id", id)
     .order("display_order", { ascending: true })
 
-  const { data: relatedProducts } = await supabase
+  let kitQuery = supabase
     .from("products")
-    .select("*")
-    .eq("category_id", product.category_id)
-    .neq("id", product.id)
-    .limit(4)
+    .select("id, name, price, image_url, stock, categories(name, slug), product_variants(color, image_url, stock)")
+    .neq("id", id)
+    .limit(48)
+  if (product.category_id) {
+    kitQuery = kitQuery.neq("category_id", product.category_id)
+  }
+  const { data: kitRows } = await kitQuery
+  const kitCandidates = (kitRows ?? []).map(mapKitCandidate)
 
   return (
     <div className="min-h-screen">
@@ -90,56 +126,10 @@ export default async function ProductoPage({
               extraImages={extraImages || []}
               hasStock={hasStock}
               totalStock={totalStock}
+              kitCandidates={kitCandidates}
+              initialColor={initialColor ?? null}
             />
           </div>
-
-          {relatedProducts && relatedProducts.length > 0 && (
-            <section className="bg-surface-container-low px-4 sm:px-6 py-10 -mx-4 lg:mx-0 lg:px-8">
-              <div className="flex items-end justify-between gap-4 mb-8 border-b border-surface-container-high pb-4">
-                <div>
-                  <p className="font-technical-micro text-atto-secondary mb-1">
-                    CONFORMACIÓN // MATCH READY
-                  </p>
-                  <h2 className="font-headline-md uppercase text-black">
-                    Diseñado para completar el kit
-                  </h2>
-                </div>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                {relatedProducts.map((relatedProduct) => (
-                  <Link
-                    key={relatedProduct.id}
-                    href={`/producto/${relatedProduct.id}`}
-                    className="group bg-white border border-surface-container-high p-3 hover:border-black transition-colors"
-                  >
-                    <div className="aspect-[3/4] relative bg-surface-container-low mb-3 overflow-hidden">
-                      <Image
-                        src={relatedProduct.image_url || "/placeholder.svg"}
-                        alt={relatedProduct.name}
-                        fill
-                        className="object-cover group-hover:scale-105 transition-transform duration-300"
-                      />
-                    </div>
-                    <p className="font-technical-micro text-atto-secondary mb-1">
-                      REF. {relatedProduct.id.slice(0, 8).toUpperCase()}
-                    </p>
-                    <h3 className="font-label-caps text-black mb-2 line-clamp-2">
-                      {relatedProduct.name}
-                    </h3>
-                    <div className="flex items-center justify-between">
-                      <span className="font-technical-data font-bold">
-                        $ {relatedProduct.price.toLocaleString("es-AR")} ARS
-                      </span>
-                      <span className="inline-flex items-center gap-1 bg-black text-white font-technical-micro px-2 py-1">
-                        <Plus className="h-3 w-3" />
-                        AGREGAR
-                      </span>
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            </section>
-          )}
         </div>
       </div>
     </div>
