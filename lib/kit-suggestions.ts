@@ -120,9 +120,16 @@ export function scoreColorMatch(sourceColor: string | null | undefined, candidat
   return 5
 }
 
+function candidateHasStock(item: KitCandidate): boolean {
+  if (item.variants.length > 0) return item.variants.some((variant) => variant.stock > 0)
+  return item.stock > 0
+}
+
 function bestVariant(candidate: KitCandidate, sourceColor: string | null | undefined): KitVariant | null {
-  if (candidate.variants.length === 0) return null
-  return [...candidate.variants].sort((a, b) => {
+  const inStock = candidate.variants.filter((variant) => variant.stock > 0)
+  const pool = inStock.length > 0 ? inStock : candidate.variants
+  if (pool.length === 0) return null
+  return [...pool].sort((a, b) => {
     const scoreA = scoreColorMatch(sourceColor, a.color) + (a.stock > 0 ? 15 : 0)
     const scoreB = scoreColorMatch(sourceColor, b.color) + (b.stock > 0 ? 15 : 0)
     if (scoreB !== scoreA) return scoreB - scoreA
@@ -188,6 +195,7 @@ export function pickKitSuggestions(
   const currentSlug = (current.categorySlug ?? "").toLowerCase()
   const pool = candidates.filter((item) => {
     if (item.id === current.id) return false
+    if (!candidateHasStock(item)) return false
     const slug = (item.categorySlug ?? "").toLowerCase()
     if (currentSlug && slug && slug === currentSlug) return false
     return kitRoleFromCategory(item.categorySlug, item.categoryName) !== currentRole

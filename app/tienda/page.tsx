@@ -1,7 +1,7 @@
 import { createClient } from "@/lib/supabase/server"
 import Link from "next/link"
 import { ProductCard } from "@/components/product-card"
-import { computeStockFromSizes, isProductSetupComplete } from "@/lib/product-setup"
+import { productHasPublicStock } from "@/lib/product-setup"
 
 export default async function TiendaPage({
   searchParams,
@@ -73,14 +73,9 @@ export default async function TiendaPage({
   }
 
   const productsWithStock =
-    products?.filter((product) => {
-      const variantIdsForProduct = variantMap[product.id] || []
-      const sizesForProduct = variantSizesMap[product.id] || []
-      if (!isProductSetupComplete(variantIdsForProduct, sizesForProduct)) {
-        return false
-      }
-      return computeStockFromSizes(sizesForProduct) > 0
-    }) ?? []
+    products?.filter((product) =>
+      productHasPublicStock(variantMap[product.id] || [], variantSizesMap[product.id] || [])
+    ) ?? []
 
   const activeCategory = categories?.find((c) => c.slug === categoria)
   const catIndex = activeCategory

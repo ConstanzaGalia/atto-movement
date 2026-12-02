@@ -3,7 +3,7 @@ import Link from "next/link"
 import { ArrowRight, CreditCard, MessageCircle, Truck } from "lucide-react"
 import { ProductCard } from "@/components/product-card"
 import { HeroSection } from "@/components/hero-section"
-import { computeStockFromSizes, isProductSetupComplete } from "@/lib/product-setup"
+import { productHasPublicStock } from "@/lib/product-setup"
 import { FEATURED_GEAR, FEATURED_GEAR_EMPTY, SITE_TAGLINE, WHATSAPP_URL } from "@/lib/brand"
 
 export default async function HomePage() {
@@ -14,7 +14,7 @@ export default async function HomePage() {
     .select("*, categories(name, slug)")
     .eq("featured", true)
     .order("name", { ascending: true })
-    .limit(8)
+    .limit(24)
 
   const { data: categories } = await supabase.from("categories").select("*").order("name")
 
@@ -60,14 +60,10 @@ export default async function HomePage() {
   }
 
   const productsWithStock =
-    products?.filter((product) => {
-      const variantIdsForProduct = variantMap[product.id] || []
-      const sizesForProduct = variantSizesMap[product.id] || []
-      if (!isProductSetupComplete(variantIdsForProduct, sizesForProduct)) {
-        return false
-      }
-      return computeStockFromSizes(sizesForProduct) > 0
-    }) ?? []
+    (products?.filter((product) =>
+      productHasPublicStock(variantMap[product.id] || [], variantSizesMap[product.id] || [])
+    ) ?? []
+    ).slice(0, 8)
 
   return (
     <div className="min-h-screen">

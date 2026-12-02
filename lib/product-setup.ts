@@ -18,6 +18,14 @@ export function computeStockFromSizes(variantSizes: VariantSizeRef[]): number {
   return variantSizes.reduce((sum, s) => sum + (s.stock ?? 0), 0)
 }
 
+export function productHasPublicStock(
+  variantIds: string[],
+  variantSizes: VariantSizeRef[]
+): boolean {
+  if (!isProductSetupComplete(variantIds, variantSizes)) return false
+  return computeStockFromSizes(variantSizes) > 0
+}
+
 export function getProductStockTotal(
   productStock: number,
   variantIds: string[],

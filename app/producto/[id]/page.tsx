@@ -3,7 +3,7 @@ import { notFound } from "next/navigation"
 import { ProductDetailsWrapper } from "./product-details-wrapper"
 import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
-import { computeStockFromSizes, isProductSetupComplete } from "@/lib/product-setup"
+import { computeStockFromSizes, isProductSetupComplete, productHasPublicStock } from "@/lib/product-setup"
 import { AttoTelemetryBar } from "@/components/atto/atto-telemetry-bar"
 import type { KitCandidate, KitVariant } from "@/lib/kit-suggestions"
 
@@ -75,8 +75,12 @@ export default async function ProductoPage({
 
   const sizes = variantSizes ?? []
   const isSetupComplete = isProductSetupComplete(variantIds, sizes)
-  const hasStock = isSetupComplete && sizes.some((s) => s.stock > 0)
+  const hasStock = productHasPublicStock(variantIds, sizes)
   const totalStock = isSetupComplete ? computeStockFromSizes(sizes) : 0
+
+  if (!hasStock) {
+    notFound()
+  }
 
   const { data: extraImages } = await supabase
     .from("product_images")
