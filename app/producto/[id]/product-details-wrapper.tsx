@@ -38,6 +38,7 @@ type Product = {
 
 type Category = {
   name: string
+  slug?: string
 }
 
 type ExtraImage = {
@@ -181,6 +182,7 @@ export function ProductDetailsWrapper({
             variantSizes={variantSizes}
             selectedVariantId={selectedVariantId}
             onVariantChange={setSelectedVariantId}
+            categorySlug={category?.slug ?? product.categories?.slug}
           />
         </div>
       </div>

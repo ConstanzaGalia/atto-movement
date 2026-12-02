@@ -32,6 +32,7 @@ export function AttoSiteFooter() {
               {[
                 { href: "/", label: "Inicio" },
                 { href: "/tienda", label: "Colección" },
+                { href: "/guia-de-talles", label: "Guía de talles" },
                 { href: "/carrito", label: KIT_LABEL },
                 { href: "/sobre-mi", label: "Sobre Atto" },
               ].map((link) => (
@@ -51,8 +52,8 @@ export function AttoSiteFooter() {
             <h4 className="font-technical-micro text-atto-secondary mb-4">INDEX // LAB</h4>
             <ul className="space-y-2">
               <li>
-                <Link href="/tienda" className="font-label-caps text-black hover:underline underline-offset-4">
-                  Spec Gear
+                <Link href="/guia-de-talles" className="font-label-caps text-black hover:underline underline-offset-4">
+                  Fit Lab
                 </Link>
               </li>
               <li>
