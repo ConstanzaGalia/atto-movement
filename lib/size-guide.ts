@@ -261,7 +261,7 @@ function shapeNudge(profile: FitProfile, kind: GarmentKind): number {
   const fit = { fitted: -0.48, regular: 0, relaxed: 0.48 }[profile.fit]
   const age = profile.age == null ? 0 : profile.age >= 45 ? 0.18 : profile.age <= 22 ? -0.1 : 0
   if (kind === "shorts") {
-    return waist * 1.15 + hips * 1.25 + chest * 0.15 + fit + age
+    return waist * 1.15 + hips * 1.25 + fit + age
   }
   return chest + waist * 0.45 + hips * 0.35 + fit + age
 }

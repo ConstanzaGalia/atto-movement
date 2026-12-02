@@ -37,7 +37,12 @@ import {
 
 type Step = "medidas" | "edad" | "pecho" | "cintura" | "cadera" | "resultado"
 
-const STEPS: Step[] = ["medidas", "edad", "pecho", "cintura", "cadera", "resultado"]
+const ALL_STEPS: Step[] = ["medidas", "edad", "pecho", "cintura", "cadera", "resultado"]
+
+function stepsFor(kind: GarmentKind): Step[] {
+  if (kind === "shorts") return ALL_STEPS.filter((step) => step !== "pecho")
+  return ALL_STEPS
+}
 
 type SizeWizardProps = {
   availableSizes?: string[]
@@ -118,21 +123,30 @@ export function SizeWizard({
     [profile, availableSizes, kind]
   )
 
-  const stepIndex = STEPS.indexOf(step)
+  const steps = useMemo(() => stepsFor(kind), [kind])
+  const stepIndex = Math.max(0, steps.indexOf(step))
   const canContinue =
     step !== "edad" || (profile.age != null && profile.age >= AGE_BOUNDS.min)
+
+  useEffect(() => {
+    if (steps.includes(step)) return
+    const from = ALL_STEPS.indexOf(step)
+    const fallback =
+      ALL_STEPS.slice(Math.max(from, 0)).find((candidate) => steps.includes(candidate)) ?? "medidas"
+    setStep(fallback)
+  }, [steps, step])
 
   const update = <K extends keyof FitProfile>(key: K, value: FitProfile[K]) => {
     setProfile((current) => ({ ...current, [key]: value }))
   }
 
   const goNext = () => {
-    const next = STEPS[stepIndex + 1]
+    const next = steps[stepIndex + 1]
     if (next) setStep(next)
   }
 
   const goBack = () => {
-    const prev = STEPS[stepIndex - 1]
+    const prev = steps[stepIndex - 1]
     if (prev) setStep(prev)
   }
 
