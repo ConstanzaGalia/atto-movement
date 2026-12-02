@@ -31,8 +31,8 @@ function clamp(n: number, min: number, max: number) {
 }
 
 function letterDraw(p: number) {
-  const stroke = clamp(p / 0.62, 0, 1)
-  const fill = clamp((p - 0.5) / 0.42, 0, 1)
+  const fill = clamp(p / 0.82, 0, 1)
+  const stroke = fill < 0.94 ? clamp(p / 0.48, 0, 1) : 0
   return { stroke, fill }
 }
 
@@ -212,15 +212,15 @@ export function TrailPhrase({ className }: { className?: string }) {
                 const key = `${uid}-${li}-${i}`
                 return (
                   <g key={key}>
-                    <path d={letter.d} fill="#e7e8e9" fillOpacity={0.28} fillRule="nonzero" />
                     <path
                       data-stroke=""
                       d={letter.d}
                       fill="none"
                       stroke="currentColor"
-                      strokeWidth="2.2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
+                      strokeWidth="1.35"
+                      strokeLinecap="butt"
+                      strokeLinejoin="miter"
+                      shapeRendering="geometricPrecision"
                     />
                     <path
                       data-fill=""
@@ -228,6 +228,7 @@ export function TrailPhrase({ className }: { className?: string }) {
                       fill="currentColor"
                       fillOpacity={0}
                       fillRule="nonzero"
+                      shapeRendering="geometricPrecision"
                     />
                   </g>
                 )
