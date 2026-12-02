@@ -6,8 +6,8 @@ const font = opentype.parse(fs.readFileSync(fontPath))
 
 /** Misma frase y jerarquía que el bloque home (Montserrat Bold, no ExtraBold). */
 const LAYOUT = [
-  { text: "Y vos,", fontSize: 40, x: 6, y: 48, tracking: -0.02 },
-  { text: "¿elegís salir...?", fontSize: 48, x: 6, y: 132, tracking: -0.018 },
+  { text: "Y vos,", fontSize: 40, x: 6, y: 58, tracking: -0.02 },
+  { text: "¿elegís salir...?", fontSize: 48, x: 6, y: 142, tracking: -0.018 },
 ]
 
 function lineToGlyphs({ text, fontSize, x, y, tracking }) {
