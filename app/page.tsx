@@ -155,15 +155,15 @@ export default async function HomePage() {
             <p className="font-technical-micro text-atto-secondary mb-2">FIT LAB // SIZE MATRIX</p>
             <h2 className="font-headline-md uppercase text-black mb-2">¿Cuál es tu talle Atto?</h2>
             <p className="text-body-md text-atto-secondary leading-relaxed">
-              Probador virtual con maniquí técnico. Cargá busto, cintura y cadera y te devolvemos el
-              talle de la curva — sin foto ni app extra.
+              Altura, peso y forma corporal. Te devolvemos el talle de la remera según la curva del
+              proveedor, en centímetros.
             </p>
           </div>
           <Link
             href="/guia-de-talles"
             className="inline-flex items-center gap-2 bg-black text-white font-label-caps px-6 py-3 hover:bg-neutral-800 shrink-0"
           >
-            ABRIR FIT LAB
+            VER GUÍA DE TALLES
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>

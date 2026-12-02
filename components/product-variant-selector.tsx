@@ -8,7 +8,6 @@ import { SizeGuideDialog } from "@/components/size-fitter/size-guide-dialog"
 import {
   DEFAULT_FIT_PROFILE,
   FIT_STORAGE_KEY,
-  familyFromCategorySlug,
   normalizeSize,
   parseFitProfile,
   recommendSize,
@@ -42,7 +41,6 @@ export function ProductVariantSelector({
   variantSizes = [],
   selectedVariantId: externalSelectedVariantId,
   onVariantChange,
-  categorySlug,
 }: {
   product: Product
   variants: Variant[]
@@ -89,13 +87,12 @@ export function ProductVariantSelector({
     try {
       const raw = window.localStorage.getItem(FIT_STORAGE_KEY)
       const profile = raw ? parseFitProfile(JSON.parse(raw)) : DEFAULT_FIT_PROFILE
-      const family = familyFromCategorySlug(categorySlug)
-      const result = recommendSize(profile ?? DEFAULT_FIT_PROFILE, family, availableSizeLabels)
+      const result = recommendSize(profile ?? DEFAULT_FIT_PROFILE, availableSizeLabels)
       setRecommendedSize(result.size === "—" ? null : result.size)
     } catch {
       setRecommendedSize(null)
     }
-  }, [categorySlug, availableSizeKey])
+  }, [availableSizeKey])
 
   const applyRecommendedSize = (sizeLabel: string) => {
     const match = availableSizes.find(
@@ -192,19 +189,14 @@ export function ProductVariantSelector({
       {selectedVariant && (
         <div>
           <div className="flex justify-between items-center mb-2.5">
-            <span className="font-label-caps text-black">TALLE // FIT</span>
-            <SizeGuideDialog
-              categorySlug={categorySlug}
-              availableSizes={availableSizeLabels}
-              onApplySize={applyRecommendedSize}
-            />
+            <span className="font-label-caps text-black">TALLE</span>
+            {selectedSize && (
+              <span className="font-technical-micro text-atto-secondary">
+                EN BASE: {selectedSize.stock}
+              </span>
+            )}
           </div>
-          {selectedSize && (
-            <p className="font-technical-micro text-atto-secondary mb-2">
-              EN BASE: {selectedSize.stock}
-            </p>
-          )}
-          <div className="grid grid-cols-4 gap-2">
+          <div className="grid grid-cols-4 gap-2 mb-3">
             {availableSizes.map((size) => {
               const isFitMatch =
                 recommendedSize != null &&
@@ -233,6 +225,12 @@ export function ProductVariantSelector({
               )
             })}
           </div>
+          <SizeGuideDialog
+            availableSizes={availableSizeLabels}
+            productImage={selectedVariant.image_url || product.image_url}
+            productName={product.name}
+            onApplySize={applyRecommendedSize}
+          />
         </div>
       )}
 

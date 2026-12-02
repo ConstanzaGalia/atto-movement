@@ -6,54 +6,69 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogHeader,
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import { VirtualFitter } from "@/components/size-fitter/virtual-fitter"
+import { SizeWizard } from "@/components/size-fitter/size-wizard"
 
 type SizeGuideDialogProps = {
-  categorySlug?: string | null
   availableSizes?: string[]
+  productImage?: string | null
+  productName?: string
   onApplySize?: (size: string) => void
+  variant?: "link" | "button"
 }
 
 export function SizeGuideDialog({
-  categorySlug,
   availableSizes,
+  productImage,
+  productName,
   onApplySize,
+  variant = "button",
 }: SizeGuideDialogProps) {
   const [open, setOpen] = useState(false)
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <button
-          type="button"
-          className="inline-flex items-center gap-1.5 font-technical-micro text-atto-secondary hover:text-black underline underline-offset-4"
-        >
-          <Ruler className="h-3.5 w-3.5" />
-          ¿Cuál es mi talle?
-        </button>
+        {variant === "link" ? (
+          <button
+            type="button"
+            className="inline-flex items-center gap-1.5 font-technical-micro text-atto-secondary hover:text-black underline underline-offset-4"
+          >
+            <Ruler className="h-3.5 w-3.5" />
+            ¿Cuál es mi talle?
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="w-full inline-flex items-center justify-center gap-2 border border-surface-container-highest bg-surface-container-low px-4 py-3 font-label-caps text-black hover:border-black transition-colors"
+          >
+            <Ruler className="h-4 w-4" />
+            ¿Cuál es mi talle?
+          </button>
+        )}
       </DialogTrigger>
       <DialogContent
-        className="max-w-[calc(100%-1rem)] sm:max-w-5xl max-h-[90vh] overflow-y-auto rounded-none p-4 sm:p-6"
+        className="max-w-[calc(100%-1rem)] sm:max-w-3xl max-h-[92vh] overflow-y-auto rounded-none p-5 sm:p-8"
         aria-describedby="fit-lab-desc"
       >
-        <DialogHeader>
-          <DialogTitle className="font-headline-sm uppercase">Fit Lab // Guía de talles</DialogTitle>
-          <DialogDescription id="fit-lab-desc" className="font-technical-micro">
-            Cargá tus medidas y el maniquí te recomienda el talle Atto para esta prenda.
-          </DialogDescription>
-        </DialogHeader>
-        <VirtualFitter
-          categorySlug={categorySlug}
+        <DialogTitle className="sr-only">Guía de talles Atto</DialogTitle>
+        <DialogDescription id="fit-lab-desc" className="sr-only">
+          Completá altura, peso y forma corporal para obtener el talle sugerido.
+        </DialogDescription>
+        <SizeWizard
           availableSizes={availableSizes}
-          compact
-          onApplySize={(size) => {
-            onApplySize?.(size)
-            setOpen(false)
-          }}
+          productImage={productImage}
+          productName={productName}
+          onApplySize={
+            onApplySize
+              ? (size) => {
+                  onApplySize(size)
+                  setOpen(false)
+                }
+              : undefined
+          }
         />
       </DialogContent>
     </Dialog>

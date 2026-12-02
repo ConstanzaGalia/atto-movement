@@ -1,35 +1,29 @@
 export type FitPreference = "fitted" | "regular" | "relaxed"
+export type ChestShape = "recto" | "medio" | "ancho"
+export type WaistShape = "plana" | "media" | "curvada"
+export type HipShape = "delgada" | "media" | "curvada"
 
-export type GarmentFamily = "tops" | "bottoms" | "dresses" | "outerwear" | "onesize"
-
-export type BodyMeasurements = {
+export type FitProfile = {
   height: number
-  bust: number
-  waist: number
-  hips: number
-}
-
-export type FitProfile = BodyMeasurements & {
+  weight: number
+  age: number | null
   fit: FitPreference
+  chest: ChestShape
+  waist: WaistShape
+  hips: HipShape
 }
 
-export type SizeRow = {
+export type GarmentSpec = {
   size: string
-  bustMin: number
-  bustMax: number
-  waistMin: number
-  waistMax: number
-  hipsMin: number
-  hipsMax: number
-  notes?: string
-}
-
-export type SizeChart = {
-  family: GarmentFamily
-  label: string
-  hint: string
-  primary: Array<keyof Pick<BodyMeasurements, "bust" | "waist" | "hips">>
-  rows: SizeRow[]
+  chest: number
+  sleeve: number
+  shoulder: number
+  length: number
+  heightMin: number
+  heightMax: number
+  weightMin: number
+  weightMax: number
+  official: boolean
 }
 
 export type FitVerdict = "snug" | "true" | "easy"
@@ -41,7 +35,7 @@ export type SizeRecommendation = {
   verdict: FitVerdict
   summary: string
   detail: string
-  inChart: boolean
+  spec?: GarmentSpec
   uniqueFit?: "ok" | "snug" | "loose" | "small" | "large"
 }
 
@@ -49,114 +43,79 @@ export const FIT_STORAGE_KEY = "atto_fit_profile"
 
 export const DEFAULT_FIT_PROFILE: FitProfile = {
   height: 165,
-  bust: 90,
-  waist: 72,
-  hips: 96,
+  weight: 60,
+  age: null,
   fit: "regular",
+  chest: "medio",
+  waist: "media",
+  hips: "media",
 }
 
-export const MEASUREMENT_BOUNDS = {
-  height: { min: 145, max: 195, step: 1, label: "Altura", unit: "cm" },
-  bust: { min: 76, max: 124, step: 1, label: "Busto", unit: "cm" },
-  waist: { min: 56, max: 118, step: 1, label: "Cintura", unit: "cm" },
-  hips: { min: 80, max: 132, step: 1, label: "Cadera", unit: "cm" },
-} as const
+export const HEIGHT_BOUNDS = { min: 150, max: 195, label: "Altura", unit: "cm" } as const
+export const WEIGHT_BOUNDS = { min: 40, max: 110, label: "Peso", unit: "kg" } as const
+export const AGE_BOUNDS = { min: 13, max: 80, label: "Edad", unit: "años" } as const
 
-const LETTER_ROWS: SizeRow[] = [
-  { size: "XS", bustMin: 80, bustMax: 84, waistMin: 60, waistMax: 64, hipsMin: 86, hipsMax: 90 },
-  { size: "S", bustMin: 84, bustMax: 88, waistMin: 64, waistMax: 68, hipsMin: 90, hipsMax: 94 },
-  { size: "M", bustMin: 88, bustMax: 94, waistMin: 68, waistMax: 74, hipsMin: 94, hipsMax: 100 },
-  { size: "L", bustMin: 94, bustMax: 100, waistMin: 74, waistMax: 80, hipsMin: 100, hipsMax: 106 },
-  { size: "XL", bustMin: 100, bustMax: 108, waistMin: 80, waistMax: 88, hipsMin: 106, hipsMax: 114 },
+/**
+ * Curva del proveedor para remeras Atto, en centímetros.
+ * Pecho / manga / hombro / largo son medidas de la prenda.
+ * Altura y peso son la talla sugerida de quien la usa.
+ */
+export const GARMENT_SPECS: GarmentSpec[] = [
+  {
+    size: "S",
+    chest: 96,
+    sleeve: 21.5,
+    shoulder: 40.5,
+    length: 68,
+    heightMin: 155,
+    heightMax: 164,
+    weightMin: 45,
+    weightMax: 55,
+    official: false,
+  },
+  {
+    size: "M",
+    chest: 100,
+    sleeve: 22.5,
+    shoulder: 42.5,
+    length: 70,
+    heightMin: 164,
+    heightMax: 170,
+    weightMin: 55,
+    weightMax: 65,
+    official: true,
+  },
+  {
+    size: "L",
+    chest: 104,
+    sleeve: 23.5,
+    shoulder: 44.5,
+    length: 72,
+    heightMin: 170,
+    heightMax: 180,
+    weightMin: 65,
+    weightMax: 75,
+    official: true,
+  },
+  {
+    size: "XL",
+    chest: 108,
+    sleeve: 24.5,
+    shoulder: 46.5,
+    length: 74,
+    heightMin: 180,
+    heightMax: 186,
+    weightMin: 75,
+    weightMax: 85,
+    official: true,
+  },
 ]
 
-const NUMERIC_ROWS: SizeRow[] = [
-  { size: "1", bustMin: 84, bustMax: 88, waistMin: 64, waistMax: 68, hipsMin: 90, hipsMax: 94, notes: "Equivale a S" },
-  { size: "2", bustMin: 88, bustMax: 94, waistMin: 68, waistMax: 74, hipsMin: 94, hipsMax: 100, notes: "Equivale a M" },
-  { size: "3", bustMin: 94, bustMax: 100, waistMin: 74, waistMax: 80, hipsMin: 100, hipsMax: 106, notes: "Equivale a L" },
-]
+export const OFFICIAL_SPECS = GARMENT_SPECS.filter((row) => row.official)
 
-const UNIQUE_ROW: SizeRow = {
-  size: "U",
-  bustMin: 82,
-  bustMax: 100,
-  waistMin: 62,
-  waistMax: 82,
-  hipsMin: 88,
-  hipsMax: 108,
-  notes: "Talle único — calce amplio pensado para S a L",
-}
+const LETTER_ORDER = ["S", "M", "L", "XL"] as const
 
-function withEase(rows: SizeRow[], ease: number): SizeRow[] {
-  return rows.map((row) => ({
-    ...row,
-    bustMin: row.bustMin + ease,
-    bustMax: row.bustMax + ease,
-    waistMin: row.waistMin + Math.round(ease * 0.5),
-    waistMax: row.waistMax + Math.round(ease * 0.5),
-  }))
-}
-
-export const SIZE_CHARTS: Record<GarmentFamily, SizeChart> = {
-  tops: {
-    family: "tops",
-    label: "Remeras, musculosas, camisas y bodys",
-    hint: "Prioriza busto. Si estás entre dos talles, el regular queda true-to-size.",
-    primary: ["bust", "waist"],
-    rows: LETTER_ROWS,
-  },
-  bottoms: {
-    family: "bottoms",
-    label: "Shorts, tights y polleras",
-    hint: "Prioriza cintura y cadera. El talle numérico 1/2/3 equivale a S/M/L.",
-    primary: ["waist", "hips"],
-    rows: LETTER_ROWS,
-  },
-  dresses: {
-    family: "dresses",
-    label: "Vestidos y soleras",
-    hint: "Cruza busto, cintura y cadera. Si medís más de 175 cm y estás entre dos, subí un talle.",
-    primary: ["bust", "waist", "hips"],
-    rows: LETTER_ROWS,
-  },
-  outerwear: {
-    family: "outerwear",
-    label: "Camperas, windbreakers y blazers",
-    hint: "Llevan holgura de capa. El talle sigue el busto con ease técnico.",
-    primary: ["bust"],
-    rows: withEase(LETTER_ROWS, 4),
-  },
-  onesize: {
-    family: "onesize",
-    label: "Talle único y accesorios",
-    hint: "Cubre un rango S–L. Si tu medida queda fuera, consultá por WhatsApp.",
-    primary: ["bust", "waist", "hips"],
-    rows: [UNIQUE_ROW],
-  },
-}
-
-const FAMILY_BY_SLUG: Record<string, GarmentFamily> = {
-  "remeras-musculosas": "tops",
-  "remeras-mangas-cortas": "tops",
-  camisas: "tops",
-  "musculosas-de-vestir": "tops",
-  "chalecos-y-remeras-tejidas": "tops",
-  bodys: "tops",
-  "soleras-noche": "dresses",
-  "vestidos-largos-y-cortos": "dresses",
-  "polleras-largas-y-cortas": "bottoms",
-  shorts: "bottoms",
-  "shorts-tights": "bottoms",
-  "camperas-windbreakers": "outerwear",
-  "camperas-y-blazer": "outerwear",
-  "accesorios-trail": "onesize",
-  "gorras-headwear": "onesize",
-}
-
-export function familyFromCategorySlug(slug?: string | null): GarmentFamily {
-  if (!slug) return "tops"
-  return FAMILY_BY_SLUG[slug] ?? "tops"
-}
+const NUMERIC_TO_LETTER: Record<string, string> = { "1": "S", "2": "M", "3": "L" }
 
 export function normalizeSize(size: string): string {
   const compact = size.trim().toUpperCase().replace(/\s+/g, "")
@@ -173,126 +132,120 @@ export function normalizeSize(size: string): string {
   return compact
 }
 
-export function mid(min: number, max: number): number {
-  return (min + max) / 2
-}
-
 function clamp(n: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, n))
+}
+
+function isShape<T extends string>(value: unknown, allowed: readonly T[]): value is T {
+  return typeof value === "string" && allowed.includes(value as T)
 }
 
 export function parseFitProfile(raw: unknown): FitProfile | null {
   if (!raw || typeof raw !== "object") return null
   const value = raw as Record<string, unknown>
   const height = Number(value.height)
-  const bust = Number(value.bust)
-  const waist = Number(value.waist)
-  const hips = Number(value.hips)
-  const fit = value.fit
-  if (![height, bust, waist, hips].every((n) => Number.isFinite(n))) return null
-  if (fit !== "fitted" && fit !== "regular" && fit !== "relaxed") return null
+  const weight = Number(value.weight ?? value.bust)
+  if (!Number.isFinite(height) || !Number.isFinite(weight)) return null
+  const ageRaw = value.age
+  const age = ageRaw === null || ageRaw === undefined || ageRaw === "" ? null : Number(ageRaw)
+  const fit = isShape(value.fit, ["fitted", "regular", "relaxed"] as const) ? value.fit : "regular"
+  const chest = isShape(value.chest, ["recto", "medio", "ancho"] as const) ? value.chest : "medio"
+  const waist = isShape(value.waist, ["plana", "media", "curvada"] as const) ? value.waist : "media"
+  const hips = isShape(value.hips, ["delgada", "media", "curvada"] as const) ? value.hips : "media"
   return {
-    height: clamp(height, MEASUREMENT_BOUNDS.height.min, MEASUREMENT_BOUNDS.height.max),
-    bust: clamp(bust, MEASUREMENT_BOUNDS.bust.min, MEASUREMENT_BOUNDS.bust.max),
-    waist: clamp(waist, MEASUREMENT_BOUNDS.waist.min, MEASUREMENT_BOUNDS.waist.max),
-    hips: clamp(hips, MEASUREMENT_BOUNDS.hips.min, MEASUREMENT_BOUNDS.hips.max),
+    height: clamp(height, HEIGHT_BOUNDS.min, HEIGHT_BOUNDS.max),
+    weight: clamp(weight, WEIGHT_BOUNDS.min, WEIGHT_BOUNDS.max),
+    age: age != null && Number.isFinite(age) ? clamp(age, AGE_BOUNDS.min, AGE_BOUNDS.max) : null,
     fit,
+    chest,
+    waist,
+    hips,
   }
 }
 
-function dimDistance(value: number, min: number, max: number): number {
+function rangeDistance(value: number, min: number, max: number): number {
   if (value >= min && value <= max) return 0
   if (value < min) return min - value
   return value - max
 }
 
-function rowScore(
-  row: SizeRow,
-  measurements: BodyMeasurements,
-  primary: SizeChart["primary"]
-): number {
-  const weights: Record<(typeof primary)[number], number> = {
-    bust: primary.includes("bust") ? (primary[0] === "bust" ? 1.4 : 1) : 0.35,
-    waist: primary.includes("waist") ? (primary[0] === "waist" ? 1.4 : 1) : 0.35,
-    hips: primary.includes("hips") ? (primary[0] === "hips" ? 1.4 : 1) : 0.35,
-  }
-  return (
-    dimDistance(measurements.bust, row.bustMin, row.bustMax) * weights.bust +
-    dimDistance(measurements.waist, row.waistMin, row.waistMax) * weights.waist +
-    dimDistance(measurements.hips, row.hipsMin, row.hipsMax) * weights.hips
-  )
+function specScore(spec: GarmentSpec, height: number, weight: number): number {
+  return rangeDistance(height, spec.heightMin, spec.heightMax) + rangeDistance(weight, spec.weightMin, spec.weightMax) * 1.4
 }
 
-function uniqueVerdict(row: SizeRow, measurements: BodyMeasurements): SizeRecommendation["uniqueFit"] {
-  const distances = [
-    dimDistance(measurements.bust, row.bustMin, row.bustMax),
-    dimDistance(measurements.waist, row.waistMin, row.waistMax),
-    dimDistance(measurements.hips, row.hipsMin, row.hipsMax),
-  ]
-  const maxDistance = Math.max(...distances)
-  const overBust = measurements.bust > row.bustMax
-  const underBust = measurements.bust < row.bustMin
-  if (maxDistance === 0) {
-    const bustMid = mid(row.bustMin, row.bustMax)
-    if (measurements.bust <= bustMid - 4) return "loose"
-    if (measurements.bust >= bustMid + 4) return "snug"
+function shapeNudge(profile: FitProfile): number {
+  const chest = { recto: -0.28, medio: 0, ancho: 0.38 }[profile.chest]
+  const waist = { plana: -0.22, media: 0, curvada: 0.32 }[profile.waist]
+  const hips = { delgada: -0.16, media: 0, curvada: 0.26 }[profile.hips]
+  const fit = { fitted: -0.48, regular: 0, relaxed: 0.48 }[profile.fit]
+  const age =
+    profile.age == null ? 0 : profile.age >= 45 ? 0.18 : profile.age <= 22 ? -0.1 : 0
+  return chest + waist + hips + fit + age
+}
+
+function closestLetter(index: number, availableLetters: string[]): string {
+  const clamped = clamp(Math.round(index), 0, LETTER_ORDER.length - 1)
+  if (availableLetters.includes(LETTER_ORDER[clamped])) return LETTER_ORDER[clamped]
+  let best = availableLetters[0]
+  let bestDist = 99
+  for (const letter of availableLetters) {
+    const dist = Math.abs(LETTER_ORDER.indexOf(letter as (typeof LETTER_ORDER)[number]) - clamped)
+    if (dist < bestDist) {
+      best = letter
+      bestDist = dist
+    }
+  }
+  return best
+}
+
+function availableLetterSizes(availableSizes?: string[]): string[] {
+  if (!availableSizes || availableSizes.length === 0) {
+    return OFFICIAL_SPECS.map((row) => row.size)
+  }
+  const letters = new Set<string>()
+  for (const size of availableSizes) {
+    const normalized = normalizeSize(size)
+    if (normalized === "U") continue
+    if (NUMERIC_TO_LETTER[normalized]) letters.add(NUMERIC_TO_LETTER[normalized])
+    else if (LETTER_ORDER.includes(normalized as (typeof LETTER_ORDER)[number])) letters.add(normalized)
+  }
+  return LETTER_ORDER.filter((size) => letters.has(size))
+}
+
+function uniqueFitFromProfile(profile: FitProfile): SizeRecommendation["uniqueFit"] {
+  const inCore =
+    profile.height >= 164 &&
+    profile.height <= 180 &&
+    profile.weight >= 55 &&
+    profile.weight <= 75
+  if (inCore) {
+    if (profile.fit === "relaxed" || profile.chest === "ancho") return "loose"
+    if (profile.fit === "fitted") return "snug"
     return "ok"
   }
-  if (overBust || measurements.waist > row.waistMax || measurements.hips > row.hipsMax) {
-    return maxDistance > 8 ? "small" : "snug"
-  }
-  if (underBust) return maxDistance > 8 ? "large" : "loose"
+  if (profile.weight > 78 || profile.height > 182) return "small"
+  if (profile.weight < 50 || profile.height < 158) return "large"
   return "snug"
 }
 
-function verdictFromEase(ease: number): FitVerdict {
-  if (ease < -2) return "snug"
-  if (ease > 6) return "easy"
-  return "true"
-}
-
-function confidenceFromScore(score: number, closeRace: boolean): SizeRecommendation["confidence"] {
-  if (closeRace) return "media"
-  if (score <= 1) return "alta"
-  if (score <= 5) return "media"
-  return "baja"
-}
-
-export function chartRowsForAvailableSizes(chart: SizeChart, availableSizes?: string[]): SizeRow[] {
-  if (!availableSizes || availableSizes.length === 0) return chart.rows
-
-  const normalized = availableSizes.map(normalizeSize)
-  const matched = chart.rows.filter((row) => normalized.includes(normalizeSize(row.size)))
-
-  if (normalized.includes("U") && !matched.some((row) => row.size === "U")) {
-    matched.push(UNIQUE_ROW)
-  }
-
-  for (const row of NUMERIC_ROWS) {
-    if (normalized.includes(row.size) && !matched.some((item) => item.size === row.size)) {
-      matched.push(row)
-    }
-  }
-
-  if (matched.length > 0) return matched
-
-  return chart.rows
+export function findSpec(size: string): GarmentSpec | undefined {
+  const normalized = normalizeSize(size)
+  const letter = NUMERIC_TO_LETTER[normalized] ?? normalized
+  return GARMENT_SPECS.find((row) => row.size === letter)
 }
 
 export function recommendSize(
   profile: FitProfile,
-  family: GarmentFamily,
   availableSizes?: string[]
 ): SizeRecommendation {
-  const chart = SIZE_CHARTS[family]
-  const rows = chartRowsForAvailableSizes(chart, availableSizes)
-  const onlyUnique = rows.length === 1 && normalizeSize(rows[0].size) === "U"
+  const normalizedAvailable = (availableSizes ?? []).map(normalizeSize)
+  const onlyUnique =
+    normalizedAvailable.length > 0 && normalizedAvailable.every((size) => size === "U")
 
-  if (onlyUnique || (availableSizes?.length === 1 && normalizeSize(availableSizes[0]) === "U")) {
-    const row = UNIQUE_ROW
-    const fit = uniqueVerdict(row, profile)
+  if (onlyUnique) {
+    const fit = uniqueFitFromProfile(profile)
     const summaries: Record<NonNullable<SizeRecommendation["uniqueFit"]>, string> = {
-      ok: "El talle único te cubre con calce pensado.",
+      ok: "El talle único te cubre con el calce pensado por el proveedor.",
       snug: "El talle único te entra, un poco más ceñido.",
       loose: "El talle único te queda con holgura extra.",
       small: "El talle único puede quedar chico en tu medida.",
@@ -303,129 +256,96 @@ export function recommendSize(
       confidence: fit === "small" || fit === "large" ? "baja" : fit === "ok" ? "alta" : "media",
       verdict: fit === "snug" || fit === "small" ? "snug" : fit === "loose" || fit === "large" ? "easy" : "true",
       summary: summaries[fit ?? "ok"],
-      detail:
-        fit === "small"
-          ? "Tus medidas superan el rango del talle único. Escribinos por WhatsApp antes de pedir."
-          : "El talle único de Atto está cortado con holgura para moverse. Si preferís más ceñido, buscá prendas con curva S–XL.",
-      inChart: true,
+      detail: "Esta prenda viene en talle único. Si dudás, escribinos por WhatsApp antes de pedir.",
       uniqueFit: fit,
     }
   }
 
-  const scored = rows
-    .map((row) => ({ row, score: rowScore(row, profile, chart.primary) }))
-    .sort((a, b) => a.score - b.score || a.row.size.localeCompare(b.row.size))
+  const letters = availableLetterSizes(availableSizes)
+  const usableSpecs = GARMENT_SPECS.filter((spec) =>
+    letters.length === 0 ? spec.official : letters.includes(spec.size)
+  )
+  const ranked = usableSpecs
+    .map((spec) => ({ spec, score: specScore(spec, profile.height, profile.weight) }))
+    .sort((a, b) => a.score - b.score)
 
-  if (scored.length === 0) {
+  if (ranked.length === 0) {
     return {
       size: "—",
       confidence: "baja",
       verdict: "true",
       summary: "No hay una curva de talles para esta prenda.",
-      detail: "Consultá por WhatsApp y te armamos el talle a medida del kit.",
-      inChart: false,
+      detail: "Consultá por WhatsApp y te confirmamos el calce.",
     }
   }
 
-  let best = scored[0]
-  const second = scored[1]
+  const best = ranked[0]
+  const second = ranked[1]
+  const bestIndex = LETTER_ORDER.indexOf(best.spec.size as (typeof LETTER_ORDER)[number])
+  const nudged = bestIndex + shapeNudge(profile)
   const closeRace = Boolean(second && Math.abs(best.score - second.score) <= 2)
+  const pickedLetter = closestLetter(nudged, usableSpecs.map((row) => row.size))
+  const spec = findSpec(pickedLetter) ?? best.spec
+  const alternateLetter =
+    closeRace && second && second.spec.size !== pickedLetter ? second.spec.size : undefined
 
-  if (closeRace && second) {
-    const bestMid = mid(best.row.bustMin, best.row.bustMax) + mid(best.row.waistMin, best.row.waistMax)
-    const secondMid = mid(second.row.bustMin, second.row.bustMax) + mid(second.row.waistMin, second.row.waistMax)
-    if (profile.fit === "fitted") {
-      best = bestMid <= secondMid ? best : second
-    } else if (profile.fit === "relaxed") {
-      best = bestMid >= secondMid ? best : second
-    }
-  }
+  const verdict: FitVerdict =
+    profile.fit === "fitted" ? "snug" : profile.fit === "relaxed" ? "easy" : "true"
+  const confidence: SizeRecommendation["confidence"] =
+    best.score === 0 && !closeRace ? "alta" : best.score <= 4 ? "media" : "baja"
 
-  if (profile.height >= 175 && closeRace && second) {
-    const tallerPrefersLarger =
-      mid(second.row.bustMin, second.row.bustMax) > mid(best.row.bustMin, best.row.bustMax)
-    if (tallerPrefersLarger && profile.fit !== "fitted") best = second
-  }
-
-  const primaryKey = chart.primary[0]
-  const bodyValue = profile[primaryKey]
-  const garmentMid = mid(best.row[`${primaryKey}Min`], best.row[`${primaryKey}Max`])
-  const ease = garmentMid - bodyValue
-  const verdict = verdictFromEase(ease)
-  const alternate =
-    closeRace && second && normalizeSize(second.row.size) !== normalizeSize(best.row.size)
-      ? second.row.size
-      : undefined
-
-  const fitCopy: Record<FitVerdict, string> = {
-    snug: "calce ceñido, trail-ready",
-    true: "calce true-to-size",
-    easy: "calce con holgura de movimiento",
-  }
+  const mappedToAvailable = mapLetterToAvailable(pickedLetter, availableSizes)
 
   return {
-    size: best.row.size,
-    alternate,
-    confidence: confidenceFromScore(best.score, closeRace),
+    size: mappedToAvailable,
+    alternate: alternateLetter ? mapLetterToAvailable(alternateLetter, availableSizes) : undefined,
+    confidence,
     verdict,
-    summary: `Tu talle Atto es ${best.row.size} — ${fitCopy[verdict]}.`,
-    detail: alternate
-      ? `Estás entre ${best.row.size} y ${alternate}. Preferencia ${profile.fit}: nos quedamos con ${best.row.size}.`
-      : best.score > 5
-        ? "Tus medidas quedan cerca del borde de la curva. Si dudás, escribinos y te confirmamos el calce."
-        : "Tus tres medidas caen dentro de la curva de este talle.",
-    inChart: true,
+    spec,
+    summary: `Tu talle sugerido es ${mappedToAvailable}.`,
+    detail: alternateLetter
+      ? `Estás entre ${pickedLetter} y ${alternateLetter}. Preferencia ${FIT_LABELS[profile.fit].toLowerCase()}: nos quedamos con ${pickedLetter}. La prenda puede variar 1–3 cm por medición manual.`
+      : `Curva del proveedor: pecho ${spec.chest} cm · hombro ${spec.shoulder} cm · largo ${spec.length} cm. Podés bajar un talle para un calce más slim, o subir para un look oversized.`,
   }
 }
 
-export function garmentEnvelope(row: SizeRow, family: GarmentFamily) {
-  const ease = family === "outerwear" ? 6 : family === "onesize" ? 8 : 3
-  return {
-    bust: mid(row.bustMin, row.bustMax) + ease,
-    waist: mid(row.waistMin, row.waistMax) + (family === "bottoms" ? 2 : ease),
-    hips: mid(row.hipsMin, row.hipsMax) + (family === "tops" ? 2 : ease),
-  }
-}
-
-export function findRowForSize(size: string, family: GarmentFamily): SizeRow | undefined {
-  const normalized = normalizeSize(size)
-  if (normalized === "U") return UNIQUE_ROW
-  return SIZE_CHARTS[family].rows.find((row) => normalizeSize(row.size) === normalized) ??
-    NUMERIC_ROWS.find((row) => row.size === normalized) ??
-    LETTER_ROWS.find((row) => row.size === normalized)
+function mapLetterToAvailable(letter: string, availableSizes?: string[]): string {
+  if (!availableSizes || availableSizes.length === 0) return letter
+  const normalized = availableSizes.map((size) => ({ raw: size, key: normalizeSize(size) }))
+  const exact = normalized.find((item) => item.key === letter)
+  if (exact) return exact.raw
+  const numeric = Object.entries(NUMERIC_TO_LETTER).find(([, value]) => value === letter)?.[0]
+  const numericMatch = numeric ? normalized.find((item) => item.key === numeric) : undefined
+  if (numericMatch) return numericMatch.raw
+  return letter
 }
 
 export const FIT_LABELS: Record<FitPreference, string> = {
-  fitted: "Ceñido",
+  fitted: "Ajustado",
   regular: "Regular",
   relaxed: "Holgado",
 }
 
 export const VERDICT_LABELS: Record<FitVerdict, string> = {
-  snug: "CEÑIDO",
-  true: "TRUE FIT",
+  snug: "AJUSTADO",
+  true: "REGULAR",
   easy: "HOLGADO",
 }
 
-export const HOW_TO_MEASURE = [
-  {
-    id: "bust",
-    title: "Busto",
-    body: "Cinta horizontal en la parte más amplia del pecho, pasándola por debajo de las axilas. Sin apretar.",
-  },
-  {
-    id: "waist",
-    title: "Cintura",
-    body: "En la parte más angosta del torso, unos centímetros arriba del ombligo. Respirá normal.",
-  },
-  {
-    id: "hips",
-    title: "Cadera",
-    body: "En la parte más amplia de caderas y glúteos, con los pies juntos.",
-  },
-  {
-    id: "height",
-    title: "Altura",
-    body: "Sin calzado, espalda contra la pared. Sirve para vestidos, soleras y largo de trail shorts.",
-  },
-] as const
+export const CHEST_OPTIONS: Array<{ id: ChestShape; label: string }> = [
+  { id: "recto", label: "recto" },
+  { id: "medio", label: "medio" },
+  { id: "ancho", label: "ancho" },
+]
+
+export const WAIST_OPTIONS: Array<{ id: WaistShape; label: string }> = [
+  { id: "plana", label: "plana" },
+  { id: "media", label: "media" },
+  { id: "curvada", label: "curvada" },
+]
+
+export const HIP_OPTIONS: Array<{ id: HipShape; label: string }> = [
+  { id: "delgada", label: "delgada" },
+  { id: "media", label: "media" },
+  { id: "curvada", label: "curvada" },
+]
