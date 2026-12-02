@@ -1,6 +1,7 @@
 export const SITE_NAME = "Atto"
 export const SITE_NAME_FULL = "Atto Labs"
 export const SITE_TAGLINE = "Pensada para quienes eligen salir."
+export const TRAIL_PHRASE = "Y vos, ¿elegís salir...?"
 export const SITE_DESCRIPTION =
   "Equipamiento técnico de trail running y fast-packing nacido en Tucumán. Transpirabilidad, resistencia ripstop y peso ultrapluma."
 

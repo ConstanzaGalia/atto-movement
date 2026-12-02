@@ -3,6 +3,7 @@ import Link from "next/link"
 import { ArrowRight, CreditCard, MessageCircle, Truck } from "lucide-react"
 import { ProductCard } from "@/components/product-card"
 import { HeroSection } from "@/components/hero-section"
+import { TrailPhrase } from "@/components/atto/trail-phrase"
 import { productHasPublicStock } from "@/lib/product-setup"
 import { FEATURED_GEAR, FEATURED_GEAR_EMPTY, SITE_TAGLINE, WHATSAPP_URL } from "@/lib/brand"
 
@@ -70,13 +71,13 @@ export default async function HomePage() {
       <HeroSection />
 
       <section className="px-atto py-12 lg:py-16 border-b border-surface-container-high">
-        <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+        <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 items-stretch">
           <div className="lg:col-span-5 space-y-2">
             <p className="font-technical-micro text-atto-secondary mb-4">CATEGORÍAS DE LÍNEA</p>
             {(categories && categories.length > 0
               ? categories
               : [{ id: "all", name: "Colección completa", slug: "" }]
-            ).map((cat, i) => (
+            ).map((cat) => (
               <Link
                 key={cat.id}
                 href={cat.slug ? `/tienda?categoria=${cat.slug}` : "/tienda"}
@@ -91,11 +92,14 @@ export default async function HomePage() {
               </Link>
             ))}
           </div>
-          <div className="lg:col-span-7 bg-surface-container-low p-8 lg:p-12 flex flex-col justify-end min-h-[280px]">
-            <p className="font-technical-micro text-atto-secondary mb-3">MANIFESTO // FIELD NOTE</p>
-            <h2 className="font-display text-2xl sm:text-3xl font-extrabold uppercase tracking-tight leading-tight">
-              Nunca fue solo un run, es todo nuestro mundo.
-            </h2>
+          <div className="lg:col-span-7 flex flex-col gap-6 min-h-0">
+            <div className="bg-surface-container-low p-8 lg:p-12 flex flex-col justify-end min-h-[280px]">
+              <p className="font-technical-micro text-atto-secondary mb-3">MANIFESTO // FIELD NOTE</p>
+              <h2 className="font-display text-2xl sm:text-3xl font-extrabold uppercase tracking-tight leading-tight">
+                Nunca fue solo un run, es todo nuestro mundo.
+              </h2>
+            </div>
+            <TrailPhrase />
           </div>
         </div>
       </section>
