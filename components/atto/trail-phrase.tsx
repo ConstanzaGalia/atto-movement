@@ -16,8 +16,9 @@ const RUN_START_X = LINE2_LETTERS[0].x1
 const RUN_END_X = LINE2_LETTERS[LINE2_LETTERS.length - 1].x2
 const RUNNER_LEAD = 42
 
-function easeInOutSine(t: number) {
-  return -(Math.cos(Math.PI * t) - 1) / 2
+function runEase(t: number) {
+  const sine = -(Math.cos(Math.PI * t) - 1) / 2
+  return t * 0.8 + sine * 0.2
 }
 
 function clamp(n: number, min: number, max: number) {
@@ -46,30 +47,37 @@ function setLine(
 
 function poseRunner(svg: SVGGElement, now: number, striding: boolean) {
   const q = (part: string) => svg.querySelector(`[data-part="${part}"]`) as SVGElement | null
-  const gait = striding ? (now / 1000) * Math.PI * 2 * 2.7 : 0.85
+  const gait = striding ? (now / 1000) * Math.PI * 2 * 2.15 : 0.72
   const s = Math.sin(gait)
-  const bob = striding ? Math.abs(Math.sin(gait * 2)) * -3.2 : 0
+  const c = Math.cos(gait)
+  const bob = striding ? -2.2 * s * s : 0
+  const lean = 11 + (striding ? 2.4 * c : 0)
   q("bob")?.setAttribute("transform", `translate(0 ${bob})`)
+  q("lean")?.setAttribute("transform", `rotate(${lean} 3 -40)`)
 
-  const hip = { x: 2, y: -38 }
-  const shoulder = { x: 7, y: -60 }
+  const hip = { x: 3, y: -40 }
+  const shoulder = { x: 8, y: -63 }
 
-  const thighA = 36 * s
-  const thighB = -36 * s
-  const flexA = 14 + 56 * Math.max(0, -s)
-  const flexB = 14 + 56 * Math.max(0, s)
+  const thighA = 34 * s
+  const thighB = -34 * s
+  const backA = 0.5 - 0.5 * Math.sin(gait - 0.35)
+  const backB = 0.5 - 0.5 * Math.sin(gait + Math.PI - 0.35)
+  const flexA = 14 + 50 * backA
+  const flexB = 14 + 50 * backB
 
-  const kneeA = joint(hip.x, hip.y, thighA, 17)
-  const ankleA = joint(kneeA.x, kneeA.y, thighA - flexA, 16)
-  const kneeB = joint(hip.x, hip.y, thighB, 17)
-  const ankleB = joint(kneeB.x, kneeB.y, thighB - flexB, 16)
+  const kneeA = joint(hip.x, hip.y, thighA, 18)
+  const ankleA = joint(kneeA.x, kneeA.y, thighA - flexA, 17)
+  const kneeB = joint(hip.x, hip.y, thighB, 18)
+  const ankleB = joint(kneeB.x, kneeB.y, thighB - flexB, 17)
 
-  const armA = -32 * s
-  const armB = 32 * s
-  const elbowJA = joint(shoulder.x, shoulder.y, armA, 13)
-  const wristA = joint(elbowJA.x, elbowJA.y, armA + 58, 12)
-  const elbowJB = joint(shoulder.x, shoulder.y, armB, 13)
-  const wristB = joint(elbowJB.x, elbowJB.y, armB + 58, 12)
+  const armA = -28 * s
+  const armB = 28 * s
+  const foldA = 68 + 8 * c
+  const foldB = 68 - 8 * c
+  const elbowJA = joint(shoulder.x, shoulder.y, armA, 13.5)
+  const wristA = joint(elbowJA.x, elbowJA.y, armA + foldA, 12.5)
+  const elbowJB = joint(shoulder.x, shoulder.y, armB, 13.5)
+  const wristB = joint(elbowJB.x, elbowJB.y, armB + foldB, 12.5)
 
   setLine(q("thigh-a") as SVGLineElement, hip, kneeA)
   setLine(q("shin-a") as SVGLineElement, kneeA, ankleA)
@@ -80,13 +88,14 @@ function poseRunner(svg: SVGGElement, now: number, striding: boolean) {
   setLine(q("arm-a") as SVGLineElement, shoulder, elbowJA)
   setLine(q("fore-a") as SVGLineElement, elbowJA, wristA)
 
-  const shoeA = q("shoe-a")
-  const shoeB = q("shoe-b")
-  shoeA?.setAttribute("transform", `translate(${ankleA.x} ${ankleA.y}) rotate(${thighA - flexA})`)
-  shoeB?.setAttribute("transform", `translate(${ankleB.x} ${ankleB.y}) rotate(${thighB - flexB})`)
-
-  const tail = q("hair")
-  tail?.setAttribute("transform", `rotate(${striding ? -8 - s * 10 : -8} 2 -76)`)
+  q("shoe-a")?.setAttribute(
+    "transform",
+    `translate(${ankleA.x} ${ankleA.y}) rotate(${thighA - flexA})`
+  )
+  q("shoe-b")?.setAttribute(
+    "transform",
+    `translate(${ankleB.x} ${ankleB.y}) rotate(${thighB - flexB})`
+  )
 }
 
 function letterDraw(p: number) {
@@ -126,7 +135,7 @@ export function TrailPhrase({ className }: { className?: string }) {
       const penX = RUN_START_X + progress * (RUN_END_X - RUN_START_X)
       runner.setAttribute(
         "transform",
-        `translate(${penX + RUNNER_LEAD} ${GROUND_Y}) scale(1.18)`
+        `translate(${penX + RUNNER_LEAD} ${GROUND_Y}) scale(1.22)`
       )
       poseRunner(runner, now, striding)
 
@@ -162,7 +171,7 @@ export function TrailPhrase({ className }: { className?: string }) {
       if (start === null) start = now
       const cycle = ((now - start) % CYCLE_MS) / CYCLE_MS
       const linear = cycle < RUN_RATIO ? cycle / RUN_RATIO : 1
-      applyFrame(easeInOutSine(linear), now, linear < 1)
+      applyFrame(runEase(linear), now, linear < 1)
       raf = requestAnimationFrame(tick)
     }
 
@@ -262,89 +271,81 @@ export function TrailPhrase({ className }: { className?: string }) {
 
         <g
           ref={runnerRef}
-          transform={`translate(${RUN_START_X + RUNNER_LEAD} ${GROUND_Y}) scale(1.18)`}
+          transform={`translate(${RUN_START_X + RUNNER_LEAD} ${GROUND_Y}) scale(1.22)`}
         >
           <g data-part="bob">
-            <line
-              data-part="thigh-b"
-              stroke="currentColor"
-              strokeWidth="7"
-              strokeLinecap="round"
-            />
-            <line
-              data-part="shin-b"
-              stroke="currentColor"
-              strokeWidth="6.2"
-              strokeLinecap="round"
-            />
-            <ellipse
-              data-part="shoe-b"
-              cx="5"
-              cy="1"
-              rx="7.5"
-              ry="3.2"
-              fill="currentColor"
-            />
-            <line
-              data-part="arm-b"
-              stroke="currentColor"
-              strokeWidth="5.4"
-              strokeLinecap="round"
-            />
-            <line
-              data-part="fore-b"
-              stroke="currentColor"
-              strokeWidth="5"
-              strokeLinecap="round"
-            />
-            <path
-              data-part="hair"
-              d="M4 -78 C-8 -76 -12 -66 -8 -60 C-2 -66 6 -70 14 -72 C12 -82 8 -84 4 -78Z"
-              fill="currentColor"
-            />
-            <circle cx="11" cy="-74" r="8" fill="currentColor" />
-            <line
-              x1="8"
-              y1="-66"
-              x2="2"
-              y2="-38"
-              stroke="currentColor"
-              strokeWidth="8.5"
-              strokeLinecap="round"
-            />
-            <path d="M-2 -44 L10 -44 L8 -34 L-1 -34Z" fill="currentColor" />
-            <line
-              data-part="thigh-a"
-              stroke="currentColor"
-              strokeWidth="7"
-              strokeLinecap="round"
-            />
-            <line
-              data-part="shin-a"
-              stroke="currentColor"
-              strokeWidth="6.2"
-              strokeLinecap="round"
-            />
-            <ellipse
-              data-part="shoe-a"
-              cx="5"
-              cy="1"
-              rx="7.5"
-              ry="3.2"
-              fill="currentColor"
-            />
-            <line
-              data-part="arm-a"
-              stroke="currentColor"
-              strokeWidth="5.4"
-              strokeLinecap="round"
-            />
-            <line
-              data-part="fore-a"
-              stroke="currentColor"
-              strokeWidth="5"
-              strokeLinecap="round"
-            />
+            <g data-part="lean">
+              <line
+                data-part="thigh-b"
+                stroke="currentColor"
+                strokeWidth="8"
+                strokeLinecap="round"
+              />
+              <line
+                data-part="shin-b"
+                stroke="currentColor"
+                strokeWidth="7"
+                strokeLinecap="round"
+              />
+              <ellipse
+                data-part="shoe-b"
+                cx="6"
+                cy="1.2"
+                rx="8"
+                ry="3.1"
+                fill="currentColor"
+              />
+              <line
+                data-part="arm-b"
+                stroke="currentColor"
+                strokeWidth="6.2"
+                strokeLinecap="round"
+              />
+              <line
+                data-part="fore-b"
+                stroke="currentColor"
+                strokeWidth="5.6"
+                strokeLinecap="round"
+              />
+              <path
+                d="M6 -70 C12 -68 13 -54 8 -40 L-1 -41 C-2 -54 1 -68 6 -70Z"
+                fill="currentColor"
+              />
+              <ellipse cx="10" cy="-76" rx="7.2" ry="8" fill="currentColor" />
+              <path d="M4 -82 C7 -86 14 -85 16 -78 C12 -80 7 -80 4 -82Z" fill="currentColor" />
+              <line
+                data-part="thigh-a"
+                stroke="currentColor"
+                strokeWidth="8"
+                strokeLinecap="round"
+              />
+              <line
+                data-part="shin-a"
+                stroke="currentColor"
+                strokeWidth="7"
+                strokeLinecap="round"
+              />
+              <ellipse
+                data-part="shoe-a"
+                cx="6"
+                cy="1.2"
+                rx="8"
+                ry="3.1"
+                fill="currentColor"
+              />
+              <line
+                data-part="arm-a"
+                stroke="currentColor"
+                strokeWidth="6.2"
+                strokeLinecap="round"
+              />
+              <line
+                data-part="fore-a"
+                stroke="currentColor"
+                strokeWidth="5.6"
+                strokeLinecap="round"
+              />
+            </g>
           </g>
         </g>
       </svg>
