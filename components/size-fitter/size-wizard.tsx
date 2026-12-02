@@ -60,6 +60,30 @@ function loadProfile(): FitProfile {
 const underlineInput =
   "w-full border-0 border-b border-black bg-transparent px-0 py-2 text-2xl font-medium outline-none focus-visible:ring-0 rounded-none"
 
+function GarmentVisual({
+  productImage,
+  productName,
+}: {
+  productImage?: string | null
+  productName?: string
+}) {
+  return (
+    <div className="flex items-end justify-center min-h-[180px] md:min-h-[280px] bg-white">
+      {productImage ? (
+        <img
+          src={productImage}
+          alt={productName || "Prenda"}
+          className="max-h-[240px] md:max-h-[360px] w-auto object-contain"
+        />
+      ) : (
+        <div className="w-40 md:w-56">
+          <PreviewFigure />
+        </div>
+      )}
+    </div>
+  )
+}
+
 export function SizeWizard({
   availableSizes,
   productImage,
@@ -114,19 +138,7 @@ export function SizeWizard({
     <div className="flex flex-col min-h-[420px]">
       {step === "medidas" && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center flex-1">
-          <div className="flex items-end justify-center min-h-[180px] md:min-h-[280px] bg-white">
-            {productImage ? (
-              <img
-                src={productImage}
-                alt={productName || "Prenda"}
-                className="max-h-[240px] md:max-h-[360px] w-auto object-contain"
-              />
-            ) : (
-              <div className="w-40 md:w-56">
-                <PreviewFigure />
-              </div>
-            )}
-          </div>
+          <GarmentVisual productImage={productImage} productName={productName} />
           <div className="space-y-6">
             <div>
               <h2 className="font-headline-sm uppercase text-black mb-1">Tus medidas</h2>
@@ -273,11 +285,7 @@ export function SizeWizard({
 
       {step === "resultado" && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center flex-1 py-4">
-          <div className="flex justify-center">
-            <div className="w-44 md:w-52">
-              <PreviewFigure />
-            </div>
-          </div>
+          <GarmentVisual productImage={productImage} productName={productName} />
           <div className="space-y-4">
             <p className="font-technical-micro text-atto-secondary">
               TALLE SUGERIDO · {KIND_LABELS[kind].toUpperCase()}
