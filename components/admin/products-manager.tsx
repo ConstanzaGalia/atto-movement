@@ -95,6 +95,7 @@ export function ProductsManager() {
     Record<string, { color: string; stock: number }[]>
   >({})
   const [incompleteSetupByProductId, setIncompleteSetupByProductId] = useState<Record<string, string>>({})
+  const [deletingIds, setDeletingIds] = useState<string[]>([])
 
   const supabase = createClient()
 
@@ -167,6 +168,11 @@ export function ProductsManager() {
     const start = (currentPage - 1) * PAGE_SIZE
     return filteredSortedProducts.slice(start, start + PAGE_SIZE)
   }, [filteredSortedProducts, currentPage])
+
+  const outOfStockIds = useMemo(
+    () => products.filter((product) => (totalStockByProductId[product.id] ?? 0) === 0).map((product) => product.id),
+    [products, totalStockByProductId]
+  )
 
   const rangeStart = totalFiltered === 0 ? 0 : (currentPage - 1) * PAGE_SIZE + 1
   const rangeEnd = Math.min(currentPage * PAGE_SIZE, totalFiltered)
@@ -464,11 +470,43 @@ export function ProductsManager() {
     }
   }
 
-  const handleDelete = async (id: string) => {
-    if (!confirm("¿Estás seguro de eliminar este producto?")) return
+  const deleteProducts = async (ids: string[]) => {
+    if (ids.length === 0) return
+    setDeletingIds(ids)
+    try {
+      const response = await fetch("/api/admin/products/delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids }),
+      })
+      const payload = await response.json().catch(() => ({}))
+      if (!response.ok) {
+        throw new Error(payload.error || "No se pudo eliminar el producto")
+      }
+      await fetchProducts()
+    } catch (error) {
+      console.error("Error deleting product:", error)
+      alert(error instanceof Error ? error.message : "No se pudo eliminar el producto")
+    } finally {
+      setDeletingIds([])
+    }
+  }
 
-    await supabase.from("products").delete().eq("id", id)
-    await fetchProducts()
+  const handleDelete = async (id: string) => {
+    if (!confirm("¿Eliminar este producto? No se va a mostrar más en la tienda.")) return
+    await deleteProducts([id])
+  }
+
+  const handleDeleteOutOfStock = async () => {
+    if (outOfStockIds.length === 0) return
+    if (
+      !confirm(
+        `¿Eliminar ${outOfStockIds.length} producto${outOfStockIds.length === 1 ? "" : "s"} sin stock?`
+      )
+    ) {
+      return
+    }
+    await deleteProducts(outOfStockIds)
   }
 
   const toggleFeatured = async (productId: string, currentFeatured: boolean) => {
@@ -802,9 +840,21 @@ export function ProductsManager() {
             </Select>
           </div>
 
-          <p className="font-technical-micro text-atto-secondary uppercase tracking-wider">
-            Mostrando {rangeStart}–{rangeEnd} de {totalFiltered}
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="font-technical-micro text-atto-secondary uppercase tracking-wider">
+              Mostrando {rangeStart}–{rangeEnd} de {totalFiltered}
+            </p>
+            {outOfStockIds.length > 0 && (
+              <button
+                type="button"
+                onClick={handleDeleteOutOfStock}
+                disabled={deletingIds.length > 0}
+                className="font-label-caps border border-black px-3 py-2 hover:bg-black hover:text-white disabled:opacity-40"
+              >
+                {deletingIds.length > 0 ? "Eliminando…" : `Eliminar sin stock (${outOfStockIds.length})`}
+              </button>
+            )}
+          </div>
         </div>
       )}
 
@@ -880,9 +930,10 @@ export function ProductsManager() {
                   <button
                     type="button"
                     onClick={() => handleDelete(product.id)}
-                    className="font-technical-micro uppercase text-atto-secondary border-b border-outline"
+                    disabled={deletingIds.includes(product.id)}
+                    className="font-technical-micro uppercase text-black border-b border-black disabled:opacity-40"
                   >
-                    Borrar
+                    {deletingIds.includes(product.id) ? "Eliminando…" : "Eliminar"}
                   </button>
                 </div>
               </div>

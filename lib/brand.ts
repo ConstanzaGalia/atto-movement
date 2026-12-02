@@ -61,6 +61,6 @@ export const NAV_LINKS = [
   { href: "/tienda", label: "CATEGORÍAS" },
   { href: "/tienda", label: "TRAIL & RUN" },
   { href: "/#lookbook", label: "LOOKBOOK" },
-  { href: "/tienda", label: "SPECS GEAR" },
+  { href: "/guia-de-talles", label: "TALLES" },
   { href: "/sobre-mi", label: "SOBRE ATTO" },
 ] as const

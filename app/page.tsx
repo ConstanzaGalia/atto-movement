@@ -3,7 +3,7 @@ import Link from "next/link"
 import { ArrowRight, CreditCard, MessageCircle, Truck } from "lucide-react"
 import { ProductCard } from "@/components/product-card"
 import { HeroSection } from "@/components/hero-section"
-import { computeStockFromSizes, isProductSetupComplete } from "@/lib/product-setup"
+import { productHasPublicStock } from "@/lib/product-setup"
 import { FEATURED_GEAR, FEATURED_GEAR_EMPTY, SITE_TAGLINE, WHATSAPP_URL } from "@/lib/brand"
 
 export default async function HomePage() {
@@ -14,7 +14,7 @@ export default async function HomePage() {
     .select("*, categories(name, slug)")
     .eq("featured", true)
     .order("name", { ascending: true })
-    .limit(8)
+    .limit(24)
 
   const { data: categories } = await supabase.from("categories").select("*").order("name")
 
@@ -60,14 +60,10 @@ export default async function HomePage() {
   }
 
   const productsWithStock =
-    products?.filter((product) => {
-      const variantIdsForProduct = variantMap[product.id] || []
-      const sizesForProduct = variantSizesMap[product.id] || []
-      if (!isProductSetupComplete(variantIdsForProduct, sizesForProduct)) {
-        return false
-      }
-      return computeStockFromSizes(sizesForProduct) > 0
-    }) ?? []
+    (products?.filter((product) =>
+      productHasPublicStock(variantMap[product.id] || [], variantSizesMap[product.id] || [])
+    ) ?? []
+    ).slice(0, 8)
 
   return (
     <div className="min-h-screen">
@@ -146,6 +142,26 @@ export default async function HomePage() {
               </Link>
             </div>
           )}
+        </div>
+      </section>
+
+      <section className="px-atto py-12 lg:py-16 bg-surface-container-low border-t border-surface-container-high">
+        <div className="max-w-7xl mx-auto flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="max-w-2xl">
+            <p className="font-technical-micro text-atto-secondary mb-2">FIT LAB // SIZE MATRIX</p>
+            <h2 className="font-headline-md uppercase text-black mb-2">¿Cuál es tu talle Atto?</h2>
+            <p className="text-body-md text-atto-secondary leading-relaxed">
+              Altura, peso y forma corporal. Te devolvemos el talle de la remera según la curva del
+              proveedor, en centímetros.
+            </p>
+          </div>
+          <Link
+            href="/guia-de-talles"
+            className="inline-flex items-center gap-2 bg-black text-white font-label-caps px-6 py-3 hover:bg-neutral-800 shrink-0"
+          >
+            VER GUÍA DE TALLES
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
         </div>
       </section>
 
