@@ -3,105 +3,48 @@
 import { useEffect, useId, useRef } from "react"
 import { TRAIL_PHRASE } from "@/lib/brand"
 import { TRAIL_PHRASE_LINES } from "@/lib/trail-phrase-paths"
+import { TrailRunnerFigure } from "@/components/atto/trail-runner-figure"
+import { TrailTopoLayer } from "@/components/atto/trail-topo-layer"
 import { cn } from "@/lib/utils"
 
-const CYCLE_MS = 7500
-const RUN_RATIO = 0.72
+const CYCLE_MS = 7800
+const RUN_RATIO = 0.74
 const VIEW_W = 720
-const VIEW_H = 190
-const GROUND_Y = 158
+const VIEW_H = 214
+const GROUND_Y = 172
 const LINE1_COUNT = TRAIL_PHRASE_LINES[0].letters.length
 const LINE2_LETTERS = TRAIL_PHRASE_LINES[1].letters
 const RUN_START_X = LINE2_LETTERS[0].x1
 const RUN_END_X = LINE2_LETTERS[LINE2_LETTERS.length - 1].x2
-const RUNNER_LEAD = 42
+const RUNNER_LEAD = 48
+const RUNNER_SCALE = 1.55
 
 function runEase(t: number) {
   const sine = -(Math.cos(Math.PI * t) - 1) / 2
-  return t * 0.8 + sine * 0.2
+  return t * 0.78 + sine * 0.22
 }
 
 function clamp(n: number, min: number, max: number) {
   return Math.max(min, Math.min(max, n))
 }
 
-function joint(ox: number, oy: number, degFromDown: number, len: number) {
-  const rad = (degFromDown * Math.PI) / 180
-  return {
-    x: ox + Math.sin(rad) * len,
-    y: oy + Math.cos(rad) * len,
-  }
-}
-
-function setLine(
-  el: SVGLineElement | null,
-  a: { x: number; y: number },
-  b: { x: number; y: number }
-) {
-  if (!el) return
-  el.setAttribute("x1", String(a.x))
-  el.setAttribute("y1", String(a.y))
-  el.setAttribute("x2", String(b.x))
-  el.setAttribute("y2", String(b.y))
-}
-
-function poseRunner(svg: SVGGElement, now: number, striding: boolean) {
-  const q = (part: string) => svg.querySelector(`[data-part="${part}"]`) as SVGElement | null
-  const gait = striding ? (now / 1000) * Math.PI * 2 * 2.15 : 0.72
-  const s = Math.sin(gait)
-  const c = Math.cos(gait)
-  const bob = striding ? -2.2 * s * s : 0
-  const lean = 11 + (striding ? 2.4 * c : 0)
-  q("bob")?.setAttribute("transform", `translate(0 ${bob})`)
-  q("lean")?.setAttribute("transform", `rotate(${lean} 3 -40)`)
-
-  const hip = { x: 3, y: -40 }
-  const shoulder = { x: 8, y: -63 }
-
-  const thighA = 34 * s
-  const thighB = -34 * s
-  const backA = 0.5 - 0.5 * Math.sin(gait - 0.35)
-  const backB = 0.5 - 0.5 * Math.sin(gait + Math.PI - 0.35)
-  const flexA = 14 + 50 * backA
-  const flexB = 14 + 50 * backB
-
-  const kneeA = joint(hip.x, hip.y, thighA, 18)
-  const ankleA = joint(kneeA.x, kneeA.y, thighA - flexA, 17)
-  const kneeB = joint(hip.x, hip.y, thighB, 18)
-  const ankleB = joint(kneeB.x, kneeB.y, thighB - flexB, 17)
-
-  const armA = -28 * s
-  const armB = 28 * s
-  const foldA = 68 + 8 * c
-  const foldB = 68 - 8 * c
-  const elbowJA = joint(shoulder.x, shoulder.y, armA, 13.5)
-  const wristA = joint(elbowJA.x, elbowJA.y, armA + foldA, 12.5)
-  const elbowJB = joint(shoulder.x, shoulder.y, armB, 13.5)
-  const wristB = joint(elbowJB.x, elbowJB.y, armB + foldB, 12.5)
-
-  setLine(q("thigh-a") as SVGLineElement, hip, kneeA)
-  setLine(q("shin-a") as SVGLineElement, kneeA, ankleA)
-  setLine(q("thigh-b") as SVGLineElement, hip, kneeB)
-  setLine(q("shin-b") as SVGLineElement, kneeB, ankleB)
-  setLine(q("arm-b") as SVGLineElement, shoulder, elbowJB)
-  setLine(q("fore-b") as SVGLineElement, elbowJB, wristB)
-  setLine(q("arm-a") as SVGLineElement, shoulder, elbowJA)
-  setLine(q("fore-a") as SVGLineElement, elbowJA, wristA)
-
-  q("shoe-a")?.setAttribute(
-    "transform",
-    `translate(${ankleA.x} ${ankleA.y}) rotate(${thighA - flexA})`
-  )
-  q("shoe-b")?.setAttribute(
-    "transform",
-    `translate(${ankleB.x} ${ankleB.y}) rotate(${thighB - flexB})`
-  )
-}
-
 function letterDraw(p: number) {
   const stroke = clamp(p / 0.62, 0, 1)
   const fill = clamp((p - 0.5) / 0.42, 0, 1)
   return { stroke, fill }
+}
+
+function poseRunner(root: SVGGElement, now: number, striding: boolean) {
+  const gait = striding ? (now / 1000) * Math.PI * 2 * 2.25 : 0.55
+  const s = Math.sin(gait)
+  const bob = striding ? -3.5 * Math.abs(s) : 0
+  const lean = 10 + (striding ? 2.8 * s : 0)
+  const bobEl = root.querySelector('[data-part="bob"]')
+  bobEl?.setAttribute("transform", `translate(0 ${bob}) rotate(${lean} 10 -18)`)
+
+  const useA = s >= 0
+  root.querySelector('[data-frame="a"]')?.setAttribute("opacity", useA ? "1" : "0")
+  root.querySelector('[data-frame="b"]')?.setAttribute("opacity", useA ? "0" : "1")
 }
 
 export function TrailPhrase({ className }: { className?: string }) {
@@ -135,7 +78,7 @@ export function TrailPhrase({ className }: { className?: string }) {
       const penX = RUN_START_X + progress * (RUN_END_X - RUN_START_X)
       runner.setAttribute(
         "transform",
-        `translate(${penX + RUNNER_LEAD} ${GROUND_Y}) scale(1.22)`
+        `translate(${penX + RUNNER_LEAD} ${GROUND_Y}) scale(${RUNNER_SCALE})`
       )
       poseRunner(runner, now, striding)
 
@@ -211,11 +154,14 @@ export function TrailPhrase({ className }: { className?: string }) {
       ref={rootRef}
       role="img"
       aria-label={`TRAIL NOTE // ATTO. ${TRAIL_PHRASE}`}
-      className={cn("relative flex-1 min-h-[200px] lg:min-h-[240px] w-full", className)}
+      className={cn(
+        "relative flex-1 min-h-[220px] lg:min-h-[260px] w-full overflow-hidden rounded-sm",
+        className
+      )}
     >
       <svg
         viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
-        className="absolute inset-0 h-full w-full overflow-visible text-black"
+        className="absolute inset-0 h-full w-full text-black"
         preserveAspectRatio="xMinYMid meet"
         aria-hidden="true"
       >
@@ -231,14 +177,7 @@ export function TrailPhrase({ className }: { className?: string }) {
           TRAIL NOTE // ATTO
         </text>
 
-        <line
-          x1="6"
-          y1={GROUND_Y + 1}
-          x2="710"
-          y2={GROUND_Y + 1}
-          stroke="#e7e8e9"
-          strokeWidth="1"
-        />
+        <TrailTopoLayer groundY={GROUND_Y} viewW={VIEW_W} />
 
         <g ref={glyphsRef}>
           {TRAIL_PHRASE_LINES.flatMap((line, li) =>
@@ -271,80 +210,14 @@ export function TrailPhrase({ className }: { className?: string }) {
 
         <g
           ref={runnerRef}
-          transform={`translate(${RUN_START_X + RUNNER_LEAD} ${GROUND_Y}) scale(1.22)`}
+          transform={`translate(${RUN_START_X + RUNNER_LEAD} ${GROUND_Y}) scale(${RUNNER_SCALE})`}
         >
           <g data-part="bob">
-            <g data-part="lean">
-              <line
-                data-part="thigh-b"
-                stroke="currentColor"
-                strokeWidth="8"
-                strokeLinecap="round"
-              />
-              <line
-                data-part="shin-b"
-                stroke="currentColor"
-                strokeWidth="7"
-                strokeLinecap="round"
-              />
-              <ellipse
-                data-part="shoe-b"
-                cx="6"
-                cy="1.2"
-                rx="8"
-                ry="3.1"
-                fill="currentColor"
-              />
-              <line
-                data-part="arm-b"
-                stroke="currentColor"
-                strokeWidth="6.2"
-                strokeLinecap="round"
-              />
-              <line
-                data-part="fore-b"
-                stroke="currentColor"
-                strokeWidth="5.6"
-                strokeLinecap="round"
-              />
-              <path
-                d="M6 -70 C12 -68 13 -54 8 -40 L-1 -41 C-2 -54 1 -68 6 -70Z"
-                fill="currentColor"
-              />
-              <ellipse cx="10" cy="-76" rx="7.2" ry="8" fill="currentColor" />
-              <path d="M4 -82 C7 -86 14 -85 16 -78 C12 -80 7 -80 4 -82Z" fill="currentColor" />
-              <line
-                data-part="thigh-a"
-                stroke="currentColor"
-                strokeWidth="8"
-                strokeLinecap="round"
-              />
-              <line
-                data-part="shin-a"
-                stroke="currentColor"
-                strokeWidth="7"
-                strokeLinecap="round"
-              />
-              <ellipse
-                data-part="shoe-a"
-                cx="6"
-                cy="1.2"
-                rx="8"
-                ry="3.1"
-                fill="currentColor"
-              />
-              <line
-                data-part="arm-a"
-                stroke="currentColor"
-                strokeWidth="6.2"
-                strokeLinecap="round"
-              />
-              <line
-                data-part="fore-a"
-                stroke="currentColor"
-                strokeWidth="5.6"
-                strokeLinecap="round"
-              />
+            <g data-frame="a" opacity={1}>
+              <TrailRunnerFigure frame="a" />
+            </g>
+            <g data-frame="b" opacity={0}>
+              <TrailRunnerFigure frame="b" />
             </g>
           </g>
         </g>
