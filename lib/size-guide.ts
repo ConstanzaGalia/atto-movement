@@ -461,7 +461,7 @@ export const WAIST_OPTIONS: Array<{ id: WaistShape; label: string }> = [
 ]
 
 export const HIP_OPTIONS: Array<{ id: HipShape; label: string }> = [
-  { id: "delgada", label: "delgada" },
+  { id: "delgada", label: "estrecha" },
   { id: "media", label: "media" },
-  { id: "curvada", label: "curvada" },
+  { id: "curvada", label: "ancha" },
 ]

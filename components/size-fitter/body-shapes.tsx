@@ -107,10 +107,11 @@ export function WaistShapeFigure({ variant }: { variant: WaistShape }) {
 
 export function HipShapeFigure({ variant }: { variant: HipShape }) {
   const kind = { delgada: "flat", media: "soft", curvada: "round" }[variant] as "flat" | "soft" | "round"
+  const inset = { delgada: 36, media: 24, curvada: 12 }[variant]
   return (
     <ShapeFrame src={HIP_SRC[variant]} alt={`Cadera ${variant}`}>
-      <AccentMark kind={kind} x={28} y1={70} y2={170} flip />
-      <AccentMark kind={kind} x={172} y1={70} y2={170} />
+      <AccentMark kind={kind} x={inset} y1={88} y2={178} flip />
+      <AccentMark kind={kind} x={200 - inset} y1={88} y2={178} />
     </ShapeFrame>
   )
 }
