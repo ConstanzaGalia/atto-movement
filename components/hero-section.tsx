@@ -45,8 +45,8 @@ export function HeroSection() {
             <img
               src="/hero-atto-wordmark.png"
               alt=""
-              width={214}
-              height={89}
+              width={222}
+              height={97}
               draggable={false}
               className="hero-atto-mark-img"
             />
