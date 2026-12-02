@@ -18,8 +18,8 @@ const RUN_START_X = LINE2_LETTERS[0].x1
 const RUN_END_X = LINE2_LETTERS[LINE2_LETTERS.length - 1].x2
 const RUNNER_LEAD = 44
 const RUNNER_SIZE = 142
-const RUNNER_BLUR_PX = 0.75
-const RUNNER_OPACITY = 0.88
+const RUNNER_GRAY_FILTER = "grayscale(1) brightness(0.42)"
+const RUNNER_OPACITY = 0.72
 
 function runEase(t: number) {
   const sine = -(Math.cos(Math.PI * t) - 1) / 2
@@ -242,7 +242,7 @@ export function TrailPhrase({ className }: { className?: string }) {
           style={{
             width: RUNNER_SIZE,
             height: RUNNER_SIZE,
-            filter: `blur(${RUNNER_BLUR_PX}px)`,
+            filter: RUNNER_GRAY_FILTER,
             opacity: RUNNER_OPACITY,
           }}
           aria-hidden
