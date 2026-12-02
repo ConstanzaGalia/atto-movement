@@ -1,89 +1,40 @@
-import { createClient } from "@/lib/supabase/server"
 import Link from "next/link"
 import { ProductCard } from "@/components/product-card"
-import { productHasPublicStock } from "@/lib/product-setup"
+import { StoreSearchForm } from "@/components/atto/store-search-form"
+import { getPublicCatalog } from "@/lib/public-catalog"
+import { clampSearchQuery, tiendaHref } from "@/lib/product-search"
+import { createClient } from "@/lib/supabase/server"
 
 export default async function TiendaPage({
   searchParams,
 }: {
-  searchParams: Promise<{ categoria?: string }>
+  searchParams: Promise<{ categoria?: string; q?: string }>
 }) {
   const supabase = await createClient()
-  const { categoria } = await searchParams
+  const { categoria, q: rawQuery } = await searchParams
+  const query = clampSearchQuery(rawQuery)
 
   const { data: categories } = await supabase.from("categories").select("*").order("name")
-
-  let query = supabase.from("products").select("*, categories(name, slug)").order("name", {
-    ascending: true,
+  const { products: productsWithStock, variantMap, variantSizesMap } = await getPublicCatalog({
+    categorySlug: categoria,
+    search: query,
   })
-
-  if (categoria) {
-    const { data: categoryData } = await supabase
-      .from("categories")
-      .select("id")
-      .eq("slug", categoria)
-      .single()
-
-    if (categoryData) {
-      query = query.eq("category_id", categoryData.id)
-    }
-  }
-
-  const { data: products } = await query
-
-  const productIds = products?.map((p) => p.id) || []
-  let variantSizesMap: Record<string, any[]> = {}
-  let variantMap: Record<string, any[]> = {}
-  let variants: { id: string; product_id: string; stock?: number }[] | null = null
-
-  if (productIds.length > 0) {
-    const { data: variantsData } = await supabase
-      .from("product_variants")
-      .select("id, product_id, stock")
-      .in("product_id", productIds)
-    variants = variantsData ?? null
-
-    if (variants && variants.length > 0) {
-      variants.forEach((variant) => {
-        if (!variantMap[variant.product_id]) {
-          variantMap[variant.product_id] = []
-        }
-        variantMap[variant.product_id].push(variant.id)
-      })
-
-      const variantIds = variants.map((v) => v.id)
-      const { data: variantSizes } = await supabase
-        .from("product_variant_sizes")
-        .select("*")
-        .in("variant_id", variantIds)
-        .order("size")
-
-      if (variantSizes) {
-        variantSizes.forEach((size) => {
-          const variant = variants!.find((v) => v.id === size.variant_id)
-          if (variant) {
-            if (!variantSizesMap[variant.product_id]) {
-              variantSizesMap[variant.product_id] = []
-            }
-            variantSizesMap[variant.product_id].push(size)
-          }
-        })
-      }
-    }
-  }
-
-  const productsWithStock =
-    products?.filter((product) =>
-      productHasPublicStock(variantMap[product.id] || [], variantSizesMap[product.id] || [])
-    ) ?? []
 
   const activeCategory = categories?.find((c) => c.slug === categoria)
   const catIndex = activeCategory
     ? String((categories?.findIndex((c) => c.id === activeCategory.id) ?? 0) + 1).padStart(2, "0")
     : "00"
-  const title = activeCategory
-    ? `CAT.${catIndex} // ${activeCategory.name.toUpperCase()}`
-    : "CAT.00 // COLECCIÓN COMPLETA"
+  const title = query
+    ? activeCategory
+      ? `BÚSQUEDA // ${query.toUpperCase()} · ${activeCategory.name.toUpperCase()}`
+      : `BÚSQUEDA // ${query.toUpperCase()}`
+    : activeCategory
+      ? `CAT.${catIndex} // ${activeCategory.name.toUpperCase()}`
+      : "CAT.00 // COLECCIÓN COMPLETA"
+
+  const emptyMessage = query
+    ? `No encontramos productos para “${query}”`
+    : "No hay productos disponibles en esta categoría"
 
   return (
     <div className="min-h-screen">
@@ -117,7 +68,7 @@ export default async function TiendaPage({
 
         <div className="max-w-7xl mx-auto flex flex-wrap items-center gap-2 pt-6">
           <Link
-            href="/tienda"
+            href={tiendaHref({ q: query })}
             className={`px-4 py-2 font-label-caps transition-colors ${
               !categoria
                 ? "bg-black text-white"
@@ -129,7 +80,7 @@ export default async function TiendaPage({
           {categories?.map((cat) => (
             <Link
               key={cat.id}
-              href={`/tienda?categoria=${cat.slug}`}
+              href={tiendaHref({ categoria: cat.slug, q: query })}
               className={`px-4 py-2 font-label-caps transition-colors ${
                 categoria === cat.slug
                   ? "bg-black text-white"
@@ -142,14 +93,15 @@ export default async function TiendaPage({
         </div>
       </section>
 
-      <section className="w-full bg-surface-container-low px-atto py-4 sticky top-[var(--atto-header-offset)] z-30 shadow-sm">
-        <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
-          <span className="font-technical-micro text-atto-secondary">
-            FILTRO // CATEGORÍA ACTIVA
-          </span>
-          <span className="font-technical-micro text-atto-secondary hidden md:inline">
-            INDEX 01–{String(productsWithStock.length).padStart(2, "0")} /{" "}
-            {String(productsWithStock.length).padStart(2, "0")}
+      <section className="w-full bg-surface-container-low px-atto py-3 sticky top-[var(--atto-header-offset)] z-30 shadow-sm">
+        <div className="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <StoreSearchForm key={`${categoria ?? ""}:${query}`} query={query} categoria={categoria} />
+          <span className="font-technical-micro text-atto-secondary hidden md:inline shrink-0">
+            {query ? "FILTRO // BÚSQUEDA" : "FILTRO // CATEGORÍA ACTIVA"}
+            {" · "}
+            {productsWithStock.length > 0
+              ? `INDEX 01–${String(productsWithStock.length).padStart(2, "0")} / ${String(productsWithStock.length).padStart(2, "0")}`
+              : "INDEX 00 / 00"}
           </span>
         </div>
       </section>
@@ -161,17 +113,26 @@ export default async function TiendaPage({
               {productsWithStock.map((product) => (
                 <ProductCard
                   key={product.id}
-                  product={product}
+                  product={{
+                    ...product,
+                    price: Number(product.price),
+                    categories: Array.isArray(product.categories)
+                      ? product.categories[0] ?? null
+                      : product.categories,
+                  }}
                   variantSizes={variantSizesMap[product.id] || []}
                   variantIds={variantMap[product.id] || []}
                 />
               ))}
             </div>
           ) : (
-            <div className="text-center py-16 border border-surface-container-high bg-surface-container-lowest">
-              <p className="font-technical-data text-atto-secondary uppercase">
-                No hay productos disponibles en esta categoría
-              </p>
+            <div className="text-center py-16 border border-surface-container-high bg-surface-container-lowest space-y-4">
+              <p className="font-technical-data text-atto-secondary uppercase">{emptyMessage}</p>
+              {query ? (
+                <Link href={tiendaHref({ categoria })} className="inline-flex font-label-caps border-b border-black">
+                  Ver todos los productos
+                </Link>
+              ) : null}
             </div>
           )}
         </div>

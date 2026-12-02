@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   LogIn,
   ArrowRight,
+  Search,
 } from "lucide-react"
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import {
@@ -23,11 +24,17 @@ import { createClient } from "@/lib/supabase/client"
 import { useRouter } from "next/navigation"
 import { usePromotions } from "@/contexts/promotions-context"
 import { AttoLogo } from "@/components/atto/atto-logo"
+import {
+  ProductSearchDialog,
+  ProductSearchTrigger,
+  prefetchProductCatalog,
+} from "@/components/atto/product-search"
 import { CONFIRM_EXIT, KIT_LABEL_SHORT, MARQUEE_DEFAULT, NAV_LINKS } from "@/lib/brand"
 
 export function AttoSiteHeader() {
   const [cartCount, setCartCount] = useState(0)
   const [isOpen, setIsOpen] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
   const [mounted, setMounted] = useState(false)
   const [isLoggedIn, setIsLoggedIn] = useState(false)
   const [isAdmin, setIsAdmin] = useState(false)
@@ -49,6 +56,8 @@ export function AttoSiteHeader() {
 
   useEffect(() => {
     setMounted(true)
+    const timer = window.setTimeout(() => prefetchProductCatalog(), 400)
+    return () => window.clearTimeout(timer)
   }, [])
 
   useEffect(() => {
@@ -199,6 +208,8 @@ export function AttoSiteHeader() {
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3">
+          <ProductSearchTrigger onClick={() => setSearchOpen(true)} />
+
           {mounted && !isCheckingAuth && (
             <>
               {isLoggedIn && !isAdmin ? (
@@ -327,6 +338,17 @@ export function AttoSiteHeader() {
                 <SheetTitle className="sr-only">Menú de navegación</SheetTitle>
                 <div className="pl-6 pr-2 pt-12 pb-6">
                   <p className="font-technical-micro text-atto-secondary mb-5">MENÚ // MATRIX</p>
+                  <button
+                    type="button"
+                    className="flex items-center gap-3 px-3 py-3 font-label-caps hover:bg-surface-container-low transition-colors w-full text-left"
+                    onClick={() => {
+                      setIsOpen(false)
+                      setSearchOpen(true)
+                    }}
+                  >
+                    <Search className="h-4 w-4" />
+                    Buscar productos
+                  </button>
                   <nav className="flex flex-col gap-0.5">
                     {NAV_LINKS.map((link) => (
                       <Link
@@ -397,6 +419,7 @@ export function AttoSiteHeader() {
           )}
         </div>
       </div>
+      <ProductSearchDialog open={searchOpen} onOpenChange={setSearchOpen} />
     </header>
   )
 }
