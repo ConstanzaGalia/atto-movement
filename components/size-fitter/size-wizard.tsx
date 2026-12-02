@@ -122,7 +122,7 @@ export function SizeWizard({
                 className="max-h-[240px] md:max-h-[360px] w-auto object-contain"
               />
             ) : (
-              <div className="w-36 md:w-52">
+              <div className="w-40 md:w-56">
                 <PreviewFigure chest={profile.chest} waist={profile.waist} hips={profile.hips} />
               </div>
             )}
@@ -274,7 +274,7 @@ export function SizeWizard({
       {step === "resultado" && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center flex-1 py-4">
           <div className="flex justify-center">
-            <div className="w-48">
+            <div className="w-44 md:w-52">
               <PreviewFigure chest={profile.chest} waist={profile.waist} hips={profile.hips} />
             </div>
           </div>
