@@ -1,10 +1,9 @@
 "use client"
 
-import { useEffect, useId, useRef } from "react"
+import { useEffect, useId, useRef, useState } from "react"
 import { TRAIL_PHRASE } from "@/lib/brand"
 import { TRAIL_PHRASE_LINES } from "@/lib/trail-phrase-paths"
-import { TrailRunnerFigure } from "@/components/atto/trail-runner-figure"
-import { TrailTopoLayer } from "@/components/atto/trail-topo-layer"
+import { TrailTopoBackground } from "@/components/atto/trail-topo-layer"
 import { cn } from "@/lib/utils"
 
 const CYCLE_MS = 7800
@@ -16,8 +15,9 @@ const LINE1_COUNT = TRAIL_PHRASE_LINES[0].letters.length
 const LINE2_LETTERS = TRAIL_PHRASE_LINES[1].letters
 const RUN_START_X = LINE2_LETTERS[0].x1
 const RUN_END_X = LINE2_LETTERS[LINE2_LETTERS.length - 1].x2
-const RUNNER_LEAD = 52
-const RUNNER_SCALE = 1.08
+const RUNNER_LEAD = 42
+const RUNNER_W_PX = 78
+const RUNNER_H_PX = 96
 
 function runEase(t: number) {
   const sine = -(Math.cos(Math.PI * t) - 1) / 2
@@ -34,31 +34,21 @@ function letterDraw(p: number) {
   return { stroke, fill }
 }
 
-function poseRunner(root: SVGGElement, now: number, striding: boolean) {
-  const gait = striding ? (now / 1000) * Math.PI * 2 * 2.25 : 0.55
-  const s = Math.sin(gait)
-  const bob = striding ? -3.5 * Math.abs(s) : 0
-  const lean = 6 + (striding ? 2.8 * s : 0)
-  const bobEl = root.querySelector('[data-part="bob"]')
-  bobEl?.setAttribute("transform", `translate(0 ${bob}) rotate(${lean} 12 -34)`)
-
-  const useA = s >= 0
-  root.querySelector('[data-frame="a"]')?.setAttribute("opacity", useA ? "1" : "0")
-  root.querySelector('[data-frame="b"]')?.setAttribute("opacity", useA ? "0" : "1")
-}
-
 export function TrailPhrase({ className }: { className?: string }) {
   const reactId = useId()
   const uid = reactId.replace(/[^a-zA-Z0-9_-]/g, "")
   const rootRef = useRef<HTMLDivElement>(null)
-  const runnerRef = useRef<SVGGElement>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
+  const runnerRef = useRef<HTMLDivElement>(null)
   const glyphsRef = useRef<SVGGElement>(null)
+  const [topoAnimate, setTopoAnimate] = useState(false)
 
   useEffect(() => {
     const root = rootRef.current
+    const stage = stageRef.current
     const runner = runnerRef.current
     const glyphs = glyphsRef.current
-    if (!root || !runner || !glyphs) return
+    if (!root || !stage || !runner || !glyphs) return
 
     const strokeEls = [...glyphs.querySelectorAll<SVGPathElement>("[data-stroke]")]
     const fillEls = [...glyphs.querySelectorAll<SVGPathElement>("[data-fill]")]
@@ -74,13 +64,19 @@ export function TrailPhrase({ className }: { className?: string }) {
     let start: number | null = null
     let playing = false
 
+    const placeRunner = (penX: number, bob: number) => {
+      const stageW = stage.clientWidth
+      const stageH = stage.clientHeight
+      const x = ((penX + RUNNER_LEAD) / VIEW_W) * stageW
+      const y = (GROUND_Y / VIEW_H) * stageH + bob
+      runner.style.transform = `translate(${x - RUNNER_W_PX * 0.52}px, ${y - RUNNER_H_PX * 0.9}px)`
+    }
+
     const applyFrame = (progress: number, now: number, striding: boolean) => {
       const penX = RUN_START_X + progress * (RUN_END_X - RUN_START_X)
-      runner.setAttribute(
-        "transform",
-        `translate(${penX + RUNNER_LEAD} ${GROUND_Y}) scale(${RUNNER_SCALE})`
-      )
-      poseRunner(runner, now, striding)
+      const gait = striding ? (now / 1000) * Math.PI * 2 * 2.25 : 0
+      const bob = striding ? -2.5 * Math.abs(Math.sin(gait)) : 0
+      placeRunner(penX, bob)
 
       letterMeta.forEach((letter, i) => {
         const isKicker = i < LINE1_COUNT
@@ -120,6 +116,7 @@ export function TrailPhrase({ className }: { className?: string }) {
 
     const sync = () => {
       stopLoop()
+      setTopoAnimate(playing && !motion.matches)
       if (motion.matches) {
         applyFrame(1, 0, false)
         return
@@ -130,6 +127,11 @@ export function TrailPhrase({ className }: { className?: string }) {
       }
       applyFrame(0, 0, false)
     }
+
+    const ro = new ResizeObserver(() => {
+      if (!playing) applyFrame(0, 0, false)
+    })
+    ro.observe(stage)
 
     const io = new IntersectionObserver(
       ([entry]) => {
@@ -144,6 +146,7 @@ export function TrailPhrase({ className }: { className?: string }) {
 
     return () => {
       stopLoop()
+      ro.disconnect()
       io.disconnect()
       motion.removeEventListener("change", sync)
     }
@@ -155,78 +158,81 @@ export function TrailPhrase({ className }: { className?: string }) {
       role="img"
       aria-label={`TRAIL NOTE // ATTO. ${TRAIL_PHRASE}`}
       className={cn(
-        "relative flex-1 min-h-[220px] lg:min-h-[260px] w-full overflow-hidden rounded-sm",
+        "relative flex-1 min-h-[220px] lg:min-h-[260px] w-full overflow-hidden rounded-sm bg-white",
         className
       )}
     >
-      <svg
-        viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
-        className="absolute inset-0 h-full w-full text-black"
-        preserveAspectRatio="xMinYMid meet"
-        aria-hidden="true"
+      <TrailTopoBackground animate={topoAnimate} />
+
+      <div
+        ref={stageRef}
+        className="relative z-[1] h-full min-h-[inherit] w-full"
+        style={{ aspectRatio: `${VIEW_W} / ${VIEW_H}` }}
       >
-        <text
-          x="6"
-          y="18"
-          fill="#5f5e5e"
-          fontFamily="var(--font-ibm-plex-mono), ui-monospace, monospace"
-          fontSize="10"
-          fontWeight="500"
-          letterSpacing="1.6"
+        <svg
+          viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
+          className="h-full w-full text-black"
+          preserveAspectRatio="xMinYMid meet"
+          aria-hidden="true"
         >
-          TRAIL NOTE // ATTO
-        </text>
+          <text
+            x="6"
+            y="18"
+            fill="#5f5e5e"
+            fontFamily="var(--font-ibm-plex-mono), ui-monospace, monospace"
+            fontSize="10"
+            fontWeight="500"
+            letterSpacing="1.6"
+          >
+            TRAIL NOTE // ATTO
+          </text>
 
-        <TrailTopoLayer
-          patternId={`topo-${uid}`}
-          groundY={GROUND_Y}
-          viewW={VIEW_W}
-          viewH={VIEW_H}
-        />
-
-        <g ref={glyphsRef}>
-          {TRAIL_PHRASE_LINES.flatMap((line, li) =>
-            line.letters.map((letter, i) => {
-              const key = `${uid}-${li}-${i}`
-              return (
-                <g key={key}>
-                  <path d={letter.d} fill="#e7e8e9" fillOpacity={0.28} fillRule="nonzero" />
-                  <path
-                    data-stroke=""
-                    d={letter.d}
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                  <path
-                    data-fill=""
-                    d={letter.d}
-                    fill="currentColor"
-                    fillOpacity={0}
-                    fillRule="nonzero"
-                  />
-                </g>
-              )
-            })
-          )}
-        </g>
-
-        <g
-          ref={runnerRef}
-          transform={`translate(${RUN_START_X + RUNNER_LEAD} ${GROUND_Y}) scale(${RUNNER_SCALE})`}
-        >
-          <g data-part="bob">
-            <g data-frame="a" opacity={1}>
-              <TrailRunnerFigure frame="a" />
-            </g>
-            <g data-frame="b" opacity={0}>
-              <TrailRunnerFigure frame="b" />
-            </g>
+          <g ref={glyphsRef}>
+            {TRAIL_PHRASE_LINES.flatMap((line, li) =>
+              line.letters.map((letter, i) => {
+                const key = `${uid}-${li}-${i}`
+                return (
+                  <g key={key}>
+                    <path d={letter.d} fill="#e7e8e9" fillOpacity={0.28} fillRule="nonzero" />
+                    <path
+                      data-stroke=""
+                      d={letter.d}
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                    <path
+                      data-fill=""
+                      d={letter.d}
+                      fill="currentColor"
+                      fillOpacity={0}
+                      fillRule="nonzero"
+                    />
+                  </g>
+                )
+              })
+            )}
           </g>
-        </g>
-      </svg>
+        </svg>
+
+        <div
+          ref={runnerRef}
+          className="pointer-events-none absolute left-0 top-0 z-10 mix-blend-multiply"
+          style={{ width: RUNNER_W_PX, height: RUNNER_H_PX }}
+          aria-hidden
+        >
+          <img
+            src="/trail-runner-silhouette.jpg"
+            alt=""
+            width={RUNNER_W_PX}
+            height={RUNNER_H_PX}
+            className="h-full w-full object-contain object-bottom"
+            draggable={false}
+          />
+        </div>
+      </div>
     </div>
   )
 }

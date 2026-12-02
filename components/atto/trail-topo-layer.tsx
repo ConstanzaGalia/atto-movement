@@ -1,58 +1,40 @@
-/** Fondo tipo mapa topográfico (referencia de curvas de nivel del brand). */
+"use client"
 
-export function TrailTopoLayer({
-  viewW,
-  viewH,
-  patternId,
+import { DotLottieReact } from "@lottiefiles/dotlottie-react"
+import { cn } from "@/lib/utils"
+
+/** Imagen topográfica estática + capa Lottie de curvas animadas. */
+export function TrailTopoBackground({
+  className,
+  animate,
 }: {
-  groundY: number
-  viewW: number
-  viewH: number
-  patternId: string
+  className?: string
+  animate?: boolean
 }) {
-  const fadeId = `${patternId}-fade`
-
   return (
-    <g aria-hidden="true">
-      <defs>
-        <pattern
-          id={patternId}
-          patternUnits="userSpaceOnUse"
-          width={viewW}
-          height={viewH}
-        >
-          <image
-            href="/trail-topo-reference.png"
-            x={0}
-            y={-48}
-            width={viewW}
-            height={viewH + 96}
-            preserveAspectRatio="xMidYMid slice"
+    <div className={cn("pointer-events-none absolute inset-0 overflow-hidden", className)} aria-hidden>
+      <div
+        className="absolute inset-0 scale-105 bg-cover bg-center bg-no-repeat"
+        style={{ backgroundImage: "url(/trail-topo-reference.jpg)" }}
+      />
+      <div
+        className="absolute inset-0"
+        style={{
+          background:
+            "linear-gradient(180deg, rgba(255,255,255,0.92) 0%, rgba(255,255,255,0.5) 32%, rgba(255,255,255,0.15) 58%, transparent 100%)",
+        }}
+      />
+      {animate ? (
+        <div className="absolute inset-[-6%] mix-blend-multiply opacity-[0.14]">
+          <DotLottieReact
+            src="/topo-trail-animated.lottie"
+            loop
+            autoplay
+            style={{ width: "100%", height: "100%" }}
+            renderConfig={{ autoResize: true }}
           />
-        </pattern>
-        <linearGradient id={fadeId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.88" />
-          <stop offset="28%" stopColor="#ffffff" stopOpacity="0.42" />
-          <stop offset="52%" stopColor="#ffffff" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <rect x={0} y={0} width={viewW} height={viewH} fill="#ffffff" />
-      <rect
-        x={0}
-        y={20}
-        width={viewW}
-        height={viewH - 20}
-        fill={`url(#${patternId})`}
-        opacity={0.92}
-      />
-      <rect
-        x={0}
-        y={0}
-        width={viewW}
-        height={viewH * 0.55}
-        fill={`url(#${fadeId})`}
-        pointerEvents="none"
-      />
-    </g>
+        </div>
+      ) : null}
+    </div>
   )
 }
