@@ -121,19 +121,17 @@ export default async function ProductoPage({
             VOLVER AL INDEX
           </Link>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start mb-16">
-            <ProductDetailsWrapper
-              product={product}
-              category={product.categories || null}
-              variants={variants || []}
-              variantSizes={variantSizes || []}
-              extraImages={extraImages || []}
-              hasStock={hasStock}
-              totalStock={totalStock}
-              kitCandidates={kitCandidates}
-              initialColor={initialColor ?? null}
-            />
-          </div>
+          <ProductDetailsWrapper
+            product={product}
+            category={product.categories || null}
+            variants={variants || []}
+            variantSizes={variantSizes || []}
+            extraImages={extraImages || []}
+            hasStock={hasStock}
+            totalStock={totalStock}
+            kitCandidates={kitCandidates}
+            initialColor={initialColor ?? null}
+          />
         </div>
       </div>
     </div>
