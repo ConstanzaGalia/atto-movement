@@ -2,93 +2,150 @@
 
 import { useEffect, useId, useRef } from "react"
 import { TRAIL_PHRASE } from "@/lib/brand"
+import { TRAIL_PHRASE_LINES } from "@/lib/trail-phrase-paths"
 import { cn } from "@/lib/utils"
 
-const TRAIL_PATH =
-  "M 40 258 C 100 256, 130 232, 175 210 C 220 188, 255 176, 300 184 C 348 194, 380 218, 428 204 C 478 188, 512 150, 560 136 C 600 124, 638 132, 676 122 C 696 116, 708 108, 714 104"
-
-const CYCLE_MS = 9000
-const RUN_RATIO = 0.7
+const CYCLE_MS = 7500
+const RUN_RATIO = 0.72
 const VIEW_W = 720
-const VIEW_H = 300
-const START = { x: 40, y: 258 }
+const VIEW_H = 190
+const GROUND_Y = 158
+const LINE1_COUNT = TRAIL_PHRASE_LINES[0].letters.length
+const LINE2_LETTERS = TRAIL_PHRASE_LINES[1].letters
+const RUN_START_X = LINE2_LETTERS[0].x1
+const RUN_END_X = LINE2_LETTERS[LINE2_LETTERS.length - 1].x2
+const RUNNER_LEAD = 42
 
 function easeInOutSine(t: number) {
   return -(Math.cos(Math.PI * t) - 1) / 2
 }
 
-type Limbs = {
-  frontLeg: SVGGElement
-  backLeg: SVGGElement
-  frontArm: SVGGElement
-  backArm: SVGGElement
+function clamp(n: number, min: number, max: number) {
+  return Math.max(min, Math.min(max, n))
 }
 
-function poseRunner(
-  path: SVGPathElement,
-  runner: SVGGElement,
-  dist: number,
-  limbs: Limbs,
-  now: number,
-  striding: boolean
-) {
-  const length = path.getTotalLength()
-  const d = Math.max(0, Math.min(length, dist))
-  const pt = path.getPointAtLength(d)
-  const atEnd = d + 3 >= length
-  const look = path.getPointAtLength(atEnd ? Math.max(0, d - 3) : d + 3)
-  const raw = atEnd
-    ? Math.atan2(pt.y - look.y, pt.x - look.x)
-    : Math.atan2(look.y - pt.y, look.x - pt.x)
-  const deg = Math.max(-26, Math.min(26, ((raw * 180) / Math.PI) * 0.7))
-  runner.setAttribute("transform", `translate(${pt.x} ${pt.y}) rotate(${deg})`)
+function joint(ox: number, oy: number, degFromDown: number, len: number) {
+  const rad = (degFromDown * Math.PI) / 180
+  return {
+    x: ox + Math.sin(rad) * len,
+    y: oy + Math.cos(rad) * len,
+  }
+}
 
-  const swing = striding ? Math.sin(now / 85) : 0.35
-  const a = swing * 30
-  limbs.frontLeg.setAttribute("transform", `rotate(${a})`)
-  limbs.backLeg.setAttribute("transform", `rotate(${-a})`)
-  limbs.frontArm.setAttribute("transform", `rotate(${-a * 0.8})`)
-  limbs.backArm.setAttribute("transform", `rotate(${a * 0.8})`)
+function setLine(
+  el: SVGLineElement | null,
+  a: { x: number; y: number },
+  b: { x: number; y: number }
+) {
+  if (!el) return
+  el.setAttribute("x1", String(a.x))
+  el.setAttribute("y1", String(a.y))
+  el.setAttribute("x2", String(b.x))
+  el.setAttribute("y2", String(b.y))
+}
+
+function poseRunner(svg: SVGGElement, now: number, striding: boolean) {
+  const q = (part: string) => svg.querySelector(`[data-part="${part}"]`) as SVGElement | null
+  const gait = striding ? (now / 1000) * Math.PI * 2 * 2.7 : 0.85
+  const s = Math.sin(gait)
+  const bob = striding ? Math.abs(Math.sin(gait * 2)) * -3.2 : 0
+  q("bob")?.setAttribute("transform", `translate(0 ${bob})`)
+
+  const hip = { x: 2, y: -38 }
+  const shoulder = { x: 7, y: -60 }
+
+  const thighA = 36 * s
+  const thighB = -36 * s
+  const flexA = 14 + 56 * Math.max(0, -s)
+  const flexB = 14 + 56 * Math.max(0, s)
+
+  const kneeA = joint(hip.x, hip.y, thighA, 17)
+  const ankleA = joint(kneeA.x, kneeA.y, thighA - flexA, 16)
+  const kneeB = joint(hip.x, hip.y, thighB, 17)
+  const ankleB = joint(kneeB.x, kneeB.y, thighB - flexB, 16)
+
+  const armA = -32 * s
+  const armB = 32 * s
+  const elbowJA = joint(shoulder.x, shoulder.y, armA, 13)
+  const wristA = joint(elbowJA.x, elbowJA.y, armA + 58, 12)
+  const elbowJB = joint(shoulder.x, shoulder.y, armB, 13)
+  const wristB = joint(elbowJB.x, elbowJB.y, armB + 58, 12)
+
+  setLine(q("thigh-a") as SVGLineElement, hip, kneeA)
+  setLine(q("shin-a") as SVGLineElement, kneeA, ankleA)
+  setLine(q("thigh-b") as SVGLineElement, hip, kneeB)
+  setLine(q("shin-b") as SVGLineElement, kneeB, ankleB)
+  setLine(q("arm-b") as SVGLineElement, shoulder, elbowJB)
+  setLine(q("fore-b") as SVGLineElement, elbowJB, wristB)
+  setLine(q("arm-a") as SVGLineElement, shoulder, elbowJA)
+  setLine(q("fore-a") as SVGLineElement, elbowJA, wristA)
+
+  const shoeA = q("shoe-a")
+  const shoeB = q("shoe-b")
+  shoeA?.setAttribute("transform", `translate(${ankleA.x} ${ankleA.y}) rotate(${thighA - flexA})`)
+  shoeB?.setAttribute("transform", `translate(${ankleB.x} ${ankleB.y}) rotate(${thighB - flexB})`)
+
+  const tail = q("hair")
+  tail?.setAttribute("transform", `rotate(${striding ? -8 - s * 10 : -8} 2 -76)`)
+}
+
+function letterDraw(p: number) {
+  const stroke = clamp(p / 0.62, 0, 1)
+  const fill = clamp((p - 0.5) / 0.42, 0, 1)
+  return { stroke, fill }
 }
 
 export function TrailPhrase({ className }: { className?: string }) {
   const reactId = useId()
-  const clipId = `trail-phrase-clip-${reactId.replace(/[^a-zA-Z0-9_-]/g, "")}`
+  const uid = reactId.replace(/[^a-zA-Z0-9_-]/g, "")
   const rootRef = useRef<HTMLDivElement>(null)
-  const pathRef = useRef<SVGPathElement>(null)
   const runnerRef = useRef<SVGGElement>(null)
-  const clipRef = useRef<SVGRectElement>(null)
-  const frontLegRef = useRef<SVGGElement>(null)
-  const backLegRef = useRef<SVGGElement>(null)
-  const frontArmRef = useRef<SVGGElement>(null)
-  const backArmRef = useRef<SVGGElement>(null)
+  const glyphsRef = useRef<SVGGElement>(null)
 
   useEffect(() => {
-    const path = pathRef.current
-    const runner = runnerRef.current
-    const clip = clipRef.current
     const root = rootRef.current
-    const frontLeg = frontLegRef.current
-    const backLeg = backLegRef.current
-    const frontArm = frontArmRef.current
-    const backArm = backArmRef.current
-    if (!path || !runner || !clip || !root || !frontLeg || !backLeg || !frontArm || !backArm) {
-      return
-    }
-    const limbs: Limbs = { frontLeg, backLeg, frontArm, backArm }
+    const runner = runnerRef.current
+    const glyphs = glyphsRef.current
+    if (!root || !runner || !glyphs) return
 
+    const strokeEls = [...glyphs.querySelectorAll<SVGPathElement>("[data-stroke]")]
+    const fillEls = [...glyphs.querySelectorAll<SVGPathElement>("[data-fill]")]
+    const lengths = strokeEls.map((el) => el.getTotalLength())
+    strokeEls.forEach((el, i) => {
+      el.style.strokeDasharray = String(lengths[i])
+      el.style.strokeDashoffset = String(lengths[i])
+    })
+
+    const letterMeta = TRAIL_PHRASE_LINES.flatMap((line) => line.letters)
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)")
     let raf = 0
     let start: number | null = null
     let playing = false
 
     const applyFrame = (progress: number, now: number, striding: boolean) => {
-      const length = path.getTotalLength()
-      path.style.strokeDasharray = String(length)
-      path.style.strokeDashoffset = String(length * (1 - progress))
-      const x = path.getPointAtLength(progress * length).x
-      clip.setAttribute("width", String(progress >= 1 ? VIEW_W : Math.max(0, x + 18)))
-      poseRunner(path, runner, progress * length, limbs, now, striding)
+      const penX = RUN_START_X + progress * (RUN_END_X - RUN_START_X)
+      runner.setAttribute(
+        "transform",
+        `translate(${penX + RUNNER_LEAD} ${GROUND_Y}) scale(1.18)`
+      )
+      poseRunner(runner, now, striding)
+
+      letterMeta.forEach((letter, i) => {
+        const isKicker = i < LINE1_COUNT
+        const span = Math.max(18, letter.x2 - letter.x1)
+        const local = isKicker
+          ? 1
+          : clamp((penX - (letter.x1 - 8)) / (span + 24), 0, 1)
+        const { stroke, fill } = letterDraw(progress >= 1 || isKicker ? 1 : local)
+        const len = lengths[i] ?? 0
+        const strokeEl = strokeEls[i]
+        const fillEl = fillEls[i]
+        if (strokeEl) {
+          strokeEl.style.strokeDashoffset = String(len * (1 - stroke))
+          strokeEl.style.opacity = fill > 0.92 ? "0" : "1"
+        }
+        if (fillEl) fillEl.style.fillOpacity = String(fill)
+      })
     }
 
     const stopLoop = () => {
@@ -112,7 +169,7 @@ export function TrailPhrase({ className }: { className?: string }) {
     const sync = () => {
       stopLoop()
       if (motion.matches) {
-        applyFrame(0.82, 0, false)
+        applyFrame(1, 0, false)
         return
       }
       if (playing) {
@@ -127,7 +184,7 @@ export function TrailPhrase({ className }: { className?: string }) {
         playing = entry.isIntersecting
         sync()
       },
-      { threshold: 0.35 }
+      { threshold: 0.3 }
     )
     io.observe(root)
     motion.addEventListener("change", sync)
@@ -145,7 +202,7 @@ export function TrailPhrase({ className }: { className?: string }) {
       ref={rootRef}
       role="img"
       aria-label={`TRAIL NOTE // ATTO. ${TRAIL_PHRASE}`}
-      className={cn("relative flex-1 min-h-[260px] lg:min-h-[300px] w-full", className)}
+      className={cn("relative flex-1 min-h-[200px] lg:min-h-[240px] w-full", className)}
     >
       <svg
         viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
@@ -153,42 +210,9 @@ export function TrailPhrase({ className }: { className?: string }) {
         preserveAspectRatio="xMinYMid meet"
         aria-hidden="true"
       >
-        <path
-          d="M -20 168 L 72 102 L 132 132 L 214 62 L 298 108 L 392 42 L 486 90 L 574 54 L 652 86 L 740 60"
-          fill="none"
-          stroke="#e1e3e4"
-          strokeWidth="1.2"
-        />
-        <path
-          d="M -20 204 L 86 152 L 164 178 L 248 118 L 338 160 L 428 96 L 528 134 L 628 108 L 740 122"
-          fill="none"
-          stroke="#e7e8e9"
-          strokeWidth="1"
-        />
-
-        <path
-          d={TRAIL_PATH}
-          fill="none"
-          stroke="#e7e8e9"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-        />
-        <path
-          ref={pathRef}
-          d={TRAIL_PATH}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-
-        <circle cx={START.x} cy={START.y} r="2.4" fill="currentColor" />
-        <rect x="709" y="99" width="6" height="6" fill="currentColor" transform="rotate(45 712 102)" />
-
         <text
-          x="24"
-          y="28"
+          x="6"
+          y="18"
           fill="#5f5e5e"
           fontFamily="var(--font-ibm-plex-mono), ui-monospace, monospace"
           fontSize="10"
@@ -198,89 +222,129 @@ export function TrailPhrase({ className }: { className?: string }) {
           TRAIL NOTE // ATTO
         </text>
 
-        <defs>
-          <clipPath id={clipId}>
-            <rect ref={clipRef} x="0" y="36" width="0" height="120" />
-          </clipPath>
-        </defs>
-        <text
-          clipPath={`url(#${clipId})`}
-          fill="currentColor"
-          fontFamily="var(--font-montserrat), Montserrat, sans-serif"
-          fontWeight="800"
-          letterSpacing="-0.04em"
-        >
-          <tspan x="24" y="86" fontSize="54">
-            Y vos,
-          </tspan>
-          <tspan x="24" y="136" fontSize="40">
-            ¿elegís salir...?
-          </tspan>
-        </text>
+        <line
+          x1="6"
+          y1={GROUND_Y + 1}
+          x2="710"
+          y2={GROUND_Y + 1}
+          stroke="#e7e8e9"
+          strokeWidth="1"
+        />
 
-        <g ref={runnerRef} transform={`translate(${START.x} ${START.y})`}>
-          <g transform="scale(1.7)">
-            <g transform="translate(-11 -26)">
-            <circle
-              cx="13"
-              cy="5"
-              r="3.4"
-              fill="none"
+        <g ref={glyphsRef}>
+          {TRAIL_PHRASE_LINES.flatMap((line, li) =>
+            line.letters.map((letter, i) => {
+              const key = `${uid}-${li}-${i}`
+              return (
+                <g key={key}>
+                  <path d={letter.d} fill="#e7e8e9" fillOpacity={0.28} fillRule="nonzero" />
+                  <path
+                    data-stroke=""
+                    d={letter.d}
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    data-fill=""
+                    d={letter.d}
+                    fill="currentColor"
+                    fillOpacity={0}
+                    fillRule="nonzero"
+                  />
+                </g>
+              )
+            })
+          )}
+        </g>
+
+        <g
+          ref={runnerRef}
+          transform={`translate(${RUN_START_X + RUNNER_LEAD} ${GROUND_Y}) scale(1.18)`}
+        >
+          <g data-part="bob">
+            <line
+              data-part="thigh-b"
               stroke="currentColor"
-              strokeWidth="1.7"
-            />
-            <path
-              d="M12.2 8.5 L10.4 17.8"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.7"
+              strokeWidth="7"
               strokeLinecap="round"
             />
-            <g transform="translate(11.6 10.2)">
-              <g ref={backArmRef}>
-                <path
-                  d="M0 0 L-5.4 5.8"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                  strokeLinecap="round"
-                />
-              </g>
-            </g>
-            <g transform="translate(11.6 10.2)">
-              <g ref={frontArmRef}>
-                <path
-                  d="M0 0 L5.8 4.8"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                  strokeLinecap="round"
-                />
-              </g>
-            </g>
-            <g transform="translate(10.4 17.8)">
-              <g ref={backLegRef}>
-                <path
-                  d="M0 0 L-4.4 8.4"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.7"
-                  strokeLinecap="round"
-                />
-              </g>
-            </g>
-            <g transform="translate(10.4 17.8)">
-              <g ref={frontLegRef}>
-                <path
-                  d="M0 0 L5.2 8.2"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.7"
-                  strokeLinecap="round"
-                />
-              </g>
-            </g>
-          </g>
+            <line
+              data-part="shin-b"
+              stroke="currentColor"
+              strokeWidth="6.2"
+              strokeLinecap="round"
+            />
+            <ellipse
+              data-part="shoe-b"
+              cx="5"
+              cy="1"
+              rx="7.5"
+              ry="3.2"
+              fill="currentColor"
+            />
+            <line
+              data-part="arm-b"
+              stroke="currentColor"
+              strokeWidth="5.4"
+              strokeLinecap="round"
+            />
+            <line
+              data-part="fore-b"
+              stroke="currentColor"
+              strokeWidth="5"
+              strokeLinecap="round"
+            />
+            <path
+              data-part="hair"
+              d="M4 -78 C-8 -76 -12 -66 -8 -60 C-2 -66 6 -70 14 -72 C12 -82 8 -84 4 -78Z"
+              fill="currentColor"
+            />
+            <circle cx="11" cy="-74" r="8" fill="currentColor" />
+            <line
+              x1="8"
+              y1="-66"
+              x2="2"
+              y2="-38"
+              stroke="currentColor"
+              strokeWidth="8.5"
+              strokeLinecap="round"
+            />
+            <path d="M-2 -44 L10 -44 L8 -34 L-1 -34Z" fill="currentColor" />
+            <line
+              data-part="thigh-a"
+              stroke="currentColor"
+              strokeWidth="7"
+              strokeLinecap="round"
+            />
+            <line
+              data-part="shin-a"
+              stroke="currentColor"
+              strokeWidth="6.2"
+              strokeLinecap="round"
+            />
+            <ellipse
+              data-part="shoe-a"
+              cx="5"
+              cy="1"
+              rx="7.5"
+              ry="3.2"
+              fill="currentColor"
+            />
+            <line
+              data-part="arm-a"
+              stroke="currentColor"
+              strokeWidth="5.4"
+              strokeLinecap="round"
+            />
+            <line
+              data-part="fore-a"
+              stroke="currentColor"
+              strokeWidth="5"
+              strokeLinecap="round"
+            />
           </g>
         </g>
       </svg>
