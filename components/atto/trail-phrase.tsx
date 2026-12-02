@@ -16,8 +16,10 @@ const LINE1_COUNT = TRAIL_PHRASE_LINES[0].letters.length
 const LINE2_LETTERS = TRAIL_PHRASE_LINES[1].letters
 const RUN_START_X = LINE2_LETTERS[0].x1
 const RUN_END_X = LINE2_LETTERS[LINE2_LETTERS.length - 1].x2
-const RUNNER_LEAD = 40
-const RUNNER_SIZE = 108
+const RUNNER_LEAD = 44
+const RUNNER_SIZE = 142
+const RUNNER_BLUR_PX = 0.75
+const RUNNER_OPACITY = 0.88
 
 function runEase(t: number) {
   const sine = -(Math.cos(Math.PI * t) - 1) / 2
@@ -237,7 +239,12 @@ export function TrailPhrase({ className }: { className?: string }) {
         <div
           ref={runnerRef}
           className="pointer-events-none absolute left-0 top-0 z-10 overflow-visible bg-transparent will-change-transform"
-          style={{ width: RUNNER_SIZE, height: RUNNER_SIZE }}
+          style={{
+            width: RUNNER_SIZE,
+            height: RUNNER_SIZE,
+            filter: `blur(${RUNNER_BLUR_PX}px)`,
+            opacity: RUNNER_OPACITY,
+          }}
           aria-hidden
         >
           <DotLottieReact
