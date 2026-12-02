@@ -123,7 +123,7 @@ export function SizeWizard({
               />
             ) : (
               <div className="w-40 md:w-56">
-                <PreviewFigure chest={profile.chest} waist={profile.waist} hips={profile.hips} />
+                <PreviewFigure />
               </div>
             )}
           </div>
@@ -275,7 +275,7 @@ export function SizeWizard({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center flex-1 py-4">
           <div className="flex justify-center">
             <div className="w-44 md:w-52">
-              <PreviewFigure chest={profile.chest} waist={profile.waist} hips={profile.hips} />
+              <PreviewFigure />
             </div>
           </div>
           <div className="space-y-4">
@@ -287,6 +287,11 @@ export function SizeWizard({
             <p className="font-technical-micro text-atto-secondary leading-relaxed">
               {recommendation.detail}
             </p>
+            {recommendation.stockWarning && (
+              <p className="font-technical-micro text-black bg-surface-container-low px-3 py-2">
+                {recommendation.stockWarning}
+              </p>
+            )}
             {recommendation.spec && (
               <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm pt-2">
                 {Object.entries(recommendation.spec.measures).map(([label, cm]) => (
@@ -298,7 +303,7 @@ export function SizeWizard({
               <p className="font-technical-micro">Alternativa: {recommendation.alternate}</p>
             )}
             <div className="flex flex-wrap gap-2 pt-2">
-              {onApplySize && recommendation.size !== "—" && (
+              {onApplySize && recommendation.inStock && recommendation.size !== "—" && (
                 <button
                   type="button"
                   onClick={() => onApplySize(recommendation.size)}
@@ -318,7 +323,7 @@ export function SizeWizard({
             </div>
           </div>
           <div className="md:col-span-2">
-            <SizeChartTable kind={kind} highlight={recommendation.size} />
+            <SizeChartTable kind={kind} highlight={recommendation.spec?.size ?? recommendation.size} />
           </div>
         </div>
       )}

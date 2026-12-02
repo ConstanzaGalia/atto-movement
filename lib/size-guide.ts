@@ -35,6 +35,8 @@ export type SizeRecommendation = {
   spec?: GarmentSpec
   kind: GarmentKind
   uniqueFit?: "ok" | "snug" | "loose" | "small" | "large"
+  inStock: boolean
+  stockWarning?: string
 }
 
 export const FIT_STORAGE_KEY = "atto_fit_profile"
@@ -264,24 +266,19 @@ function shapeNudge(profile: FitProfile, kind: GarmentKind): number {
   return chest + waist * 0.45 + hips * 0.35 + fit + age
 }
 
-function closestLetter(index: number, availableLetters: string[]): string {
-  const clamped = clamp(Math.round(index), 0, LETTER_ORDER.length - 1)
-  if (availableLetters.includes(LETTER_ORDER[clamped])) return LETTER_ORDER[clamped]
-  let best = availableLetters[0]
-  let bestDist = 99
-  for (const letter of availableLetters) {
-    const dist = Math.abs(LETTER_ORDER.indexOf(letter as (typeof LETTER_ORDER)[number]) - clamped)
-    if (dist < bestDist) {
-      best = letter
-      bestDist = dist
-    }
-  }
-  return best
+function letterFromIndex(index: number): string {
+  return LETTER_ORDER[clamp(Math.round(index), 0, LETTER_ORDER.length - 1)]
 }
 
-function availableLetterSizes(availableSizes: string[] | undefined, specs: GarmentSpec[]): string[] {
-  if (!availableSizes || availableSizes.length === 0) {
-    return specs.map((row) => row.size)
+function letterIsOnProduct(letter: string, availableSizes?: string[]): boolean {
+  if (availableSizes === undefined) return true
+  if (availableSizes.length === 0) return false
+  return mapLetterToAvailable(letter, availableSizes) !== null
+}
+
+function availableLetterSizes(availableSizes: string[] | undefined, _specs: GarmentSpec[]): string[] {
+  if (availableSizes === undefined || availableSizes.length === 0) {
+    return []
   }
   const letters = new Set<string>()
   for (const size of availableSizes) {
@@ -348,14 +345,11 @@ export function recommendSize(
       detail: "Esta prenda viene en talle único. Si dudás, escribinos por WhatsApp antes de pedir.",
       uniqueFit: fit,
       kind,
+      inStock: true,
     }
   }
 
-  const letters = availableLetterSizes(availableSizes, specs)
-  const usableSpecs = specs.filter((spec) =>
-    letters.length === 0 ? true : letters.includes(spec.size)
-  )
-  const ranked = usableSpecs
+  const ranked = specs
     .map((spec) => ({ spec, score: specScore(spec, profile.height, profile.weight) }))
     .sort((a, b) => a.score - b.score)
 
@@ -367,19 +361,16 @@ export function recommendSize(
       summary: "No hay una curva de talles para esta prenda.",
       detail: "Consultá por WhatsApp y te confirmamos el calce.",
       kind,
+      inStock: false,
     }
   }
 
   const best = ranked[0]
   const second = ranked[1]
   const bestIndex = LETTER_ORDER.indexOf(best.spec.size as (typeof LETTER_ORDER)[number])
-  const nudged = bestIndex + shapeNudge(profile, kind)
-  const closeRace = Boolean(second && Math.abs(best.score - second.score) <= 2)
-  const pickedLetter = closestLetter(
-    nudged,
-    usableSpecs.map((row) => row.size)
-  )
+  const pickedLetter = letterFromIndex(bestIndex + shapeNudge(profile, kind))
   const spec = findSpec(pickedLetter, kind) ?? best.spec
+  const closeRace = Boolean(second && Math.abs(best.score - second.score) <= 2)
   const alternateLetter =
     closeRace && second && second.spec.size !== pickedLetter ? second.spec.size : undefined
 
@@ -389,30 +380,60 @@ export function recommendSize(
     best.score === 0 && !closeRace ? "alta" : best.score <= 4 ? "media" : "baja"
 
   const mappedToAvailable = mapLetterToAvailable(pickedLetter, availableSizes)
+  const inStock = letterIsOnProduct(pickedLetter, availableSizes)
+  const displaySize = mappedToAvailable ?? pickedLetter
+  const stockLetters = availableLetterSizes(availableSizes, specs)
+  const stockWarning =
+    availableSizes !== undefined && !inStock
+      ? stockMismatchMessage(pickedLetter, stockLetters)
+      : undefined
 
   return {
-    size: mappedToAvailable,
-    alternate: alternateLetter ? mapLetterToAvailable(alternateLetter, availableSizes) : undefined,
+    size: displaySize,
+    alternate: alternateLetter ?? undefined,
     confidence,
     verdict,
     spec,
     kind,
-    summary: `Tu talle sugerido es ${mappedToAvailable}.`,
+    inStock,
+    stockWarning,
+    summary: `Tu talle sugerido es ${displaySize}.`,
     detail: alternateLetter
       ? `Estás entre ${pickedLetter} y ${alternateLetter}. Preferencia ${FIT_LABELS[profile.fit].toLowerCase()}: nos quedamos con ${pickedLetter}. Puede haber 1–4 cm de diferencia por medición manual.`
       : `Curva del proveedor (${KIND_LABELS[kind].toLowerCase()}): ${formatMeasures(spec)}. Bajá un talle para un calce más slim, o subí para oversized.`,
   }
 }
 
-function mapLetterToAvailable(letter: string, availableSizes?: string[]): string {
-  if (!availableSizes || availableSizes.length === 0) return letter
+function stockMismatchMessage(suggested: string, stockLetters: string[]): string {
+  const suggestedIndex = LETTER_ORDER.indexOf(suggested as (typeof LETTER_ORDER)[number])
+  const stockIndexes = stockLetters.map((letter) =>
+    LETTER_ORDER.indexOf(letter as (typeof LETTER_ORDER)[number])
+  )
+  if (stockLetters.length === 0) {
+    return `Tu talle según la tabla es ${suggested}. Esta prenda no lo tiene en stock.`
+  }
+  const listed = stockLetters.join(", ")
+  const allLarger = stockIndexes.every((index) => index > suggestedIndex)
+  const allSmaller = stockIndexes.every((index) => index < suggestedIndex)
+  if (allLarger) {
+    return `Tu talle según la tabla es ${suggested}. Esta prenda solo tiene ${listed} en stock y te va a quedar grande.`
+  }
+  if (allSmaller) {
+    return `Tu talle según la tabla es ${suggested}. Esta prenda solo tiene ${listed} en stock y te va a quedar chico.`
+  }
+  return `Tu talle según la tabla es ${suggested}. Esta prenda no lo tiene en stock (hay ${listed}).`
+}
+
+function mapLetterToAvailable(letter: string, availableSizes?: string[]): string | null {
+  if (availableSizes === undefined) return letter
+  if (availableSizes.length === 0) return null
   const normalized = availableSizes.map((size) => ({ raw: size, key: normalizeSize(size) }))
   const exact = normalized.find((item) => item.key === letter)
   if (exact) return exact.raw
   const numeric = Object.entries(NUMERIC_TO_LETTER).find(([, value]) => value === letter)?.[0]
   const numericMatch = numeric ? normalized.find((item) => item.key === numeric) : undefined
   if (numericMatch) return numericMatch.raw
-  return letter
+  return null
 }
 
 export const FIT_LABELS: Record<FitPreference, string> = {

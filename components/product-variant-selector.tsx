@@ -82,8 +82,9 @@ export function ProductVariantSelector({
   const selectedSize = availableSizes.find((s) => s.id === selectedSizeId)
   const hasStock = selectedSize ? selectedSize.stock > 0 : false
   const [recommendedSize, setRecommendedSize] = useState<string | null>(null)
+  const inStockSizeLabels = availableSizes.filter((size) => size.stock > 0).map((size) => size.size)
   const availableSizeLabels = availableSizes.map((size) => size.size)
-  const availableSizeKey = availableSizeLabels.join("|")
+  const availableSizeKey = inStockSizeLabels.join("|")
 
   useEffect(() => {
     try {
@@ -91,10 +92,10 @@ export function ProductVariantSelector({
       const profile = raw ? parseFitProfile(JSON.parse(raw)) : DEFAULT_FIT_PROFILE
       const result = recommendSize(
         profile ?? DEFAULT_FIT_PROFILE,
-        availableSizeLabels,
+        inStockSizeLabels,
         familyFromCategorySlug(categorySlug)
       )
-      setRecommendedSize(result.size === "—" ? null : result.size)
+      setRecommendedSize(result.inStock && result.size !== "—" ? result.size : null)
     } catch {
       setRecommendedSize(null)
     }
@@ -232,7 +233,7 @@ export function ProductVariantSelector({
             })}
           </div>
           <SizeGuideDialog
-            availableSizes={availableSizeLabels}
+            availableSizes={inStockSizeLabels}
             productImage={selectedVariant.image_url || product.image_url}
             productName={product.name}
             garmentKind={familyFromCategorySlug(categorySlug)}
