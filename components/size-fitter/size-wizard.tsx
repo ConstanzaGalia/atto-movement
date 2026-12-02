@@ -18,7 +18,10 @@ import {
   FIT_STORAGE_KEY,
   HEIGHT_BOUNDS,
   HIP_OPTIONS,
-  OFFICIAL_SPECS,
+  KIND_LABELS,
+  REMERA_MEASURE_ORDER,
+  SHORTS_MEASURE_ORDER,
+  SPECS_BY_KIND,
   WAIST_OPTIONS,
   WEIGHT_BOUNDS,
   parseFitProfile,
@@ -26,6 +29,8 @@ import {
   type ChestShape,
   type FitPreference,
   type FitProfile,
+  type GarmentKind,
+  type GarmentSpec,
   type HipShape,
   type WaistShape,
 } from "@/lib/size-guide"
@@ -38,6 +43,7 @@ type SizeWizardProps = {
   availableSizes?: string[]
   productImage?: string | null
   productName?: string
+  garmentKind?: GarmentKind
   onApplySize?: (size: string) => void
 }
 
@@ -58,11 +64,14 @@ export function SizeWizard({
   availableSizes,
   productImage,
   productName,
+  garmentKind = "remeras",
   onApplySize,
 }: SizeWizardProps) {
   const [profile, setProfile] = useState<FitProfile>(DEFAULT_FIT_PROFILE)
   const [step, setStep] = useState<Step>("medidas")
   const [hydrated, setHydrated] = useState(false)
+  const [kind, setKind] = useState<GarmentKind>(garmentKind)
+  const lockKind = Boolean(productName)
 
   useEffect(() => {
     setProfile(loadProfile())
@@ -70,13 +79,17 @@ export function SizeWizard({
   }, [])
 
   useEffect(() => {
+    setKind(garmentKind)
+  }, [garmentKind])
+
+  useEffect(() => {
     if (!hydrated) return
     window.localStorage.setItem(FIT_STORAGE_KEY, JSON.stringify(profile))
   }, [profile, hydrated])
 
   const recommendation = useMemo(
-    () => recommendSize(profile, availableSizes),
-    [profile, availableSizes]
+    () => recommendSize(profile, availableSizes, kind),
+    [profile, availableSizes, kind]
   )
 
   const stepIndex = STEPS.indexOf(step)
@@ -121,6 +134,24 @@ export function SizeWizard({
                 Encontrá el talle según personas con medidas similares
               </p>
             </div>
+            {!lockKind && (
+              <div className="flex gap-2">
+                {(["remeras", "shorts"] as const).map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    onClick={() => setKind(option)}
+                    className={`flex-1 font-label-caps px-3 py-2 border ${
+                      kind === option
+                        ? "bg-black text-white border-black"
+                        : "border-surface-container-highest hover:border-black"
+                    }`}
+                  >
+                    {KIND_LABELS[option]}
+                  </button>
+                ))}
+              </div>
+            )}
             <label className="block">
               <span className="font-technical-micro text-atto-secondary">Altura</span>
               <span className="flex items-baseline gap-2">
@@ -248,7 +279,9 @@ export function SizeWizard({
             </div>
           </div>
           <div className="space-y-4">
-            <p className="font-technical-micro text-atto-secondary">TALLE SUGERIDO</p>
+            <p className="font-technical-micro text-atto-secondary">
+              TALLE SUGERIDO · {KIND_LABELS[kind].toUpperCase()}
+            </p>
             <p className="font-headline-lg uppercase text-black leading-none">{recommendation.size}</p>
             <p className="text-body-md text-atto-secondary leading-relaxed">{recommendation.summary}</p>
             <p className="font-technical-micro text-atto-secondary leading-relaxed">
@@ -256,10 +289,9 @@ export function SizeWizard({
             </p>
             {recommendation.spec && (
               <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm pt-2">
-                <SpecLine label="Pecho" value={`${recommendation.spec.chest} cm`} />
-                <SpecLine label="Hombro" value={`${recommendation.spec.shoulder} cm`} />
-                <SpecLine label="Manga" value={`${recommendation.spec.sleeve} cm`} />
-                <SpecLine label="Largo" value={`${recommendation.spec.length} cm`} />
+                {Object.entries(recommendation.spec.measures).map(([label, cm]) => (
+                  <SpecLine key={label} label={label} value={`${cm} cm`} />
+                ))}
               </dl>
             )}
             {recommendation.alternate && (
@@ -284,6 +316,9 @@ export function SizeWizard({
                 CONSULTAR
               </a>
             </div>
+          </div>
+          <div className="md:col-span-2">
+            <SizeChartTable kind={kind} highlight={recommendation.size} />
           </div>
         </div>
       )}
@@ -317,15 +352,31 @@ export function SizeWizard({
   )
 }
 
-export function SizeChartTable({ highlight }: { highlight?: string }) {
+export function SizeChartTable({
+  kind,
+  highlight,
+  specs: specsOverride,
+  title,
+}: {
+  kind: GarmentKind
+  highlight?: string
+  specs?: GarmentSpec[]
+  title?: string
+}) {
+  const specs = specsOverride ?? SPECS_BY_KIND[kind]
+  const measureOrder = kind === "shorts" ? SHORTS_MEASURE_ORDER : REMERA_MEASURE_ORDER
   return (
     <div className="overflow-x-auto border border-surface-container-high bg-white">
+      <div className="px-4 py-3 border-b border-surface-container-high flex items-center justify-between gap-3">
+        <p className="font-label-caps text-black">{title ?? KIND_LABELS[kind]}</p>
+        <p className="font-technical-micro text-atto-secondary">MEDIDAS EN CM</p>
+      </div>
       <table className="w-full min-w-[520px] text-left">
-        <caption className="sr-only">Guía de talles del proveedor en centímetros</caption>
+        <caption className="sr-only">Guía de talles {KIND_LABELS[kind]} en centímetros</caption>
         <thead>
           <tr className="bg-surface-container-low font-technical-micro text-atto-secondary">
             <th className="px-4 py-3">Medida</th>
-            {OFFICIAL_SPECS.map((row) => (
+            {specs.map((row) => (
               <th key={row.size} className="px-4 py-3">
                 {row.size}
               </th>
@@ -333,24 +384,31 @@ export function SizeChartTable({ highlight }: { highlight?: string }) {
           </tr>
         </thead>
         <tbody className="font-technical-data">
-          <SpecRow label="Pecho" cells={OFFICIAL_SPECS.map((row) => `${row.chest} cm`)} highlight={highlight} />
-          <SpecRow label="Manga" cells={OFFICIAL_SPECS.map((row) => `${row.sleeve} cm`)} highlight={highlight} />
-          <SpecRow label="Hombro" cells={OFFICIAL_SPECS.map((row) => `${row.shoulder} cm`)} highlight={highlight} />
-          <SpecRow label="Largo" cells={OFFICIAL_SPECS.map((row) => `${row.length} cm`)} highlight={highlight} />
+          {measureOrder.map((label) => (
+            <SpecRow
+              key={label}
+              specs={specs}
+              label={label}
+              cells={specs.map((row) => `${row.measures[label]} cm`)}
+              highlight={highlight}
+            />
+          ))}
           <SpecRow
+            specs={specs}
             label="Altura"
-            cells={OFFICIAL_SPECS.map((row) => `${row.heightMin}–${row.heightMax} cm`)}
+            cells={specs.map((row) => `${row.heightMin}–${row.heightMax} cm`)}
             highlight={highlight}
           />
           <SpecRow
+            specs={specs}
             label="Peso"
-            cells={OFFICIAL_SPECS.map((row) => `${row.weightMin}–${row.weightMax} kg`)}
+            cells={specs.map((row) => `${row.weightMin}–${row.weightMax} kg`)}
             highlight={highlight}
           />
         </tbody>
       </table>
       <p className="px-4 py-3 font-technical-micro text-atto-secondary">
-        Medidas de la prenda en centímetros. Puede haber 1–3 cm de diferencia por medición manual.
+        Medidas de la prenda en centímetros. Puede haber 1–4 cm de diferencia por medición manual.
         Bajá un talle para un calce más slim, o subí para un look oversized.
       </p>
     </div>
@@ -358,10 +416,12 @@ export function SizeChartTable({ highlight }: { highlight?: string }) {
 }
 
 function SpecRow({
+  specs,
   label,
   cells,
   highlight,
 }: {
+  specs: GarmentSpec[]
   label: string
   cells: string[]
   highlight?: string
@@ -369,7 +429,7 @@ function SpecRow({
   return (
     <tr className="border-t border-surface-container-high">
       <td className="px-4 py-3 font-technical-micro text-atto-secondary">{label}</td>
-      {OFFICIAL_SPECS.map((row, index) => (
+      {specs.map((row, index) => (
         <td
           key={row.size}
           className={`px-4 py-3 ${highlight === row.size ? "bg-black text-white font-bold" : ""}`}

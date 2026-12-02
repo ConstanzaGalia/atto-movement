@@ -8,6 +8,7 @@ import { SizeGuideDialog } from "@/components/size-fitter/size-guide-dialog"
 import {
   DEFAULT_FIT_PROFILE,
   FIT_STORAGE_KEY,
+  familyFromCategorySlug,
   normalizeSize,
   parseFitProfile,
   recommendSize,
@@ -41,6 +42,7 @@ export function ProductVariantSelector({
   variantSizes = [],
   selectedVariantId: externalSelectedVariantId,
   onVariantChange,
+  categorySlug,
 }: {
   product: Product
   variants: Variant[]
@@ -87,12 +89,16 @@ export function ProductVariantSelector({
     try {
       const raw = window.localStorage.getItem(FIT_STORAGE_KEY)
       const profile = raw ? parseFitProfile(JSON.parse(raw)) : DEFAULT_FIT_PROFILE
-      const result = recommendSize(profile ?? DEFAULT_FIT_PROFILE, availableSizeLabels)
+      const result = recommendSize(
+        profile ?? DEFAULT_FIT_PROFILE,
+        availableSizeLabels,
+        familyFromCategorySlug(categorySlug)
+      )
       setRecommendedSize(result.size === "—" ? null : result.size)
     } catch {
       setRecommendedSize(null)
     }
-  }, [availableSizeKey])
+  }, [availableSizeKey, categorySlug])
 
   const applyRecommendedSize = (sizeLabel: string) => {
     const match = availableSizes.find(
@@ -229,6 +235,7 @@ export function ProductVariantSelector({
             availableSizes={availableSizeLabels}
             productImage={selectedVariant.image_url || product.image_url}
             productName={product.name}
+            garmentKind={familyFromCategorySlug(categorySlug)}
             onApplySize={applyRecommendedSize}
           />
         </div>

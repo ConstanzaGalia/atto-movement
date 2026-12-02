@@ -2,22 +2,23 @@ import { AttoTelemetryBar } from "@/components/atto/atto-telemetry-bar"
 import { SizeChartTable } from "@/components/size-fitter/size-wizard"
 import { SizeGuideDialog } from "@/components/size-fitter/size-guide-dialog"
 import { WHATSAPP_URL } from "@/lib/brand"
+import { SHORTS_SPECS_FITTED } from "@/lib/size-guide"
 import Link from "next/link"
 
 export const metadata = {
   title: "Guía de talles Atto",
   description:
-    "Guía de talles de remeras Atto en centímetros. Completá altura, peso y forma corporal para obtener el talle sugerido.",
+    "Guía de talles de remeras y shorts Atto en centímetros. Completá altura, peso y forma corporal para obtener el talle sugerido.",
 }
 
 export default function GuiaDeTallesPage() {
   return (
     <div className="min-h-screen">
       <AttoTelemetryBar
-        left="GUÍA DE TALLES // REMERAS"
+        left="GUÍA DE TALLES // REMERAS Y SHORTS"
         right={
           <>
-            <span className="hidden sm:inline">CURVA M / L / XL EN CM</span>
+            <span className="hidden sm:inline">CURVA S–XL EN CM</span>
             <span className="text-black font-bold">PROVEEDOR</span>
           </>
         }
@@ -29,7 +30,7 @@ export default function GuiaDeTallesPage() {
             <p className="font-technical-micro text-atto-secondary mb-3">ATTO // TALLE</p>
             <h1 className="font-headline-lg uppercase text-black mb-4">Guía de talles</h1>
             <p className="text-body-lg text-atto-secondary leading-relaxed mb-6">
-              Medidas de la remera en centímetros, según el proveedor. En cada prenda también
+              Medidas del proveedor en centímetros: remeras y shorts. En cada prenda también
               podés abrir el probador y te sugerimos el talle con tu altura, peso y forma.
             </p>
             <div className="max-w-sm">
@@ -37,7 +38,13 @@ export default function GuiaDeTallesPage() {
             </div>
           </header>
 
-          <SizeChartTable />
+          <SizeChartTable kind="remeras" />
+          <SizeChartTable kind="shorts" title="Shorts — corte amplio" />
+          <SizeChartTable
+            kind="shorts"
+            title="Shorts — corte más ceñido"
+            specs={SHORTS_SPECS_FITTED}
+          />
 
           <section className="border border-surface-container-high bg-white p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>

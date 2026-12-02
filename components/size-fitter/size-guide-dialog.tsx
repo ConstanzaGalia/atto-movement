@@ -10,11 +10,13 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import { SizeWizard } from "@/components/size-fitter/size-wizard"
+import type { GarmentKind } from "@/lib/size-guide"
 
 type SizeGuideDialogProps = {
   availableSizes?: string[]
   productImage?: string | null
   productName?: string
+  garmentKind?: GarmentKind
   onApplySize?: (size: string) => void
   variant?: "link" | "button"
 }
@@ -23,6 +25,7 @@ export function SizeGuideDialog({
   availableSizes,
   productImage,
   productName,
+  garmentKind,
   onApplySize,
   variant = "button",
 }: SizeGuideDialogProps) {
@@ -61,6 +64,7 @@ export function SizeGuideDialog({
           availableSizes={availableSizes}
           productImage={productImage}
           productName={productName}
+          garmentKind={garmentKind}
           onApplySize={
             onApplySize
               ? (size) => {
