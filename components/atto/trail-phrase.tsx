@@ -1,6 +1,7 @@
 "use client"
 
-import { useEffect, useId, useRef, useState } from "react"
+import { useEffect, useId, useRef } from "react"
+import { DotLottie, DotLottieReact } from "@lottiefiles/dotlottie-react"
 import { TRAIL_PHRASE } from "@/lib/brand"
 import { TRAIL_PHRASE_LINES } from "@/lib/trail-phrase-paths"
 import { TrailTopoBackground } from "@/components/atto/trail-topo-layer"
@@ -15,9 +16,8 @@ const LINE1_COUNT = TRAIL_PHRASE_LINES[0].letters.length
 const LINE2_LETTERS = TRAIL_PHRASE_LINES[1].letters
 const RUN_START_X = LINE2_LETTERS[0].x1
 const RUN_END_X = LINE2_LETTERS[LINE2_LETTERS.length - 1].x2
-const RUNNER_LEAD = 42
-const RUNNER_W_PX = 78
-const RUNNER_H_PX = 96
+const RUNNER_LEAD = 40
+const RUNNER_SIZE = 96
 
 function runEase(t: number) {
   const sine = -(Math.cos(Math.PI * t) - 1) / 2
@@ -41,7 +41,8 @@ export function TrailPhrase({ className }: { className?: string }) {
   const stageRef = useRef<HTMLDivElement>(null)
   const runnerRef = useRef<HTMLDivElement>(null)
   const glyphsRef = useRef<SVGGElement>(null)
-  const [topoAnimate, setTopoAnimate] = useState(false)
+  const dotLottieRef = useRef<DotLottie | null>(null)
+  const lottiePlayingRef = useRef(false)
 
   useEffect(() => {
     const root = rootRef.current
@@ -63,20 +64,34 @@ export function TrailPhrase({ className }: { className?: string }) {
     let raf = 0
     let start: number | null = null
     let playing = false
+    const runnerH = RUNNER_SIZE * 1.15
+
+    const syncLottie = (shouldPlay: boolean) => {
+      if (lottiePlayingRef.current === shouldPlay) return
+      lottiePlayingRef.current = shouldPlay
+      const inst = dotLottieRef.current
+      if (!inst) return
+      if (shouldPlay) inst.play()
+      else {
+        inst.pause()
+        inst.setFrame(0)
+      }
+    }
 
     const placeRunner = (penX: number, bob: number) => {
       const stageW = stage.clientWidth
       const stageH = stage.clientHeight
       const x = ((penX + RUNNER_LEAD) / VIEW_W) * stageW
       const y = (GROUND_Y / VIEW_H) * stageH + bob
-      runner.style.transform = `translate(${x - RUNNER_W_PX * 0.52}px, ${y - RUNNER_H_PX * 0.9}px)`
+      runner.style.transform = `translate3d(${x - RUNNER_SIZE * 0.5}px, ${y - runnerH * 0.92}px, 0)`
     }
 
-    const applyFrame = (progress: number, now: number, striding: boolean) => {
+    const applyFrame = (progress: number, now: number, isStriding: boolean) => {
       const penX = RUN_START_X + progress * (RUN_END_X - RUN_START_X)
-      const gait = striding ? (now / 1000) * Math.PI * 2 * 2.25 : 0
-      const bob = striding ? -2.5 * Math.abs(Math.sin(gait)) : 0
+      const gait = isStriding ? (now / 1000) * Math.PI * 2 * 2.25 : 0
+      const bob = isStriding ? -2.5 * Math.abs(Math.sin(gait)) : 0
       placeRunner(penX, bob)
+      syncLottie(playing && isStriding && !motion.matches)
 
       letterMeta.forEach((letter, i) => {
         const isKicker = i < LINE1_COUNT
@@ -116,8 +131,8 @@ export function TrailPhrase({ className }: { className?: string }) {
 
     const sync = () => {
       stopLoop()
-      setTopoAnimate(playing && !motion.matches)
       if (motion.matches) {
+        syncLottie(false)
         applyFrame(1, 0, false)
         return
       }
@@ -125,11 +140,13 @@ export function TrailPhrase({ className }: { className?: string }) {
         raf = requestAnimationFrame(tick)
         return
       }
+      syncLottie(false)
       applyFrame(0, 0, false)
     }
 
     const ro = new ResizeObserver(() => {
-      if (!playing) applyFrame(0, 0, false)
+      const penX = RUN_START_X
+      placeRunner(penX, 0)
     })
     ro.observe(stage)
 
@@ -162,16 +179,16 @@ export function TrailPhrase({ className }: { className?: string }) {
         className
       )}
     >
-      <TrailTopoBackground animate={topoAnimate} />
-
       <div
         ref={stageRef}
-        className="relative z-[1] h-full min-h-[inherit] w-full"
+        className="relative h-full min-h-[inherit] w-full overflow-hidden"
         style={{ aspectRatio: `${VIEW_W} / ${VIEW_H}` }}
       >
+        <TrailTopoBackground />
+
         <svg
           viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
-          className="h-full w-full text-black"
+          className="relative z-[1] h-full w-full text-black"
           preserveAspectRatio="xMinYMid meet"
           aria-hidden="true"
         >
@@ -219,17 +236,19 @@ export function TrailPhrase({ className }: { className?: string }) {
 
         <div
           ref={runnerRef}
-          className="pointer-events-none absolute left-0 top-0 z-10 mix-blend-multiply"
-          style={{ width: RUNNER_W_PX, height: RUNNER_H_PX }}
+          className="pointer-events-none absolute left-0 top-0 z-10 will-change-transform"
+          style={{ width: RUNNER_SIZE, height: RUNNER_SIZE * 1.15 }}
           aria-hidden
         >
-          <img
-            src="/trail-runner-silhouette.jpg"
-            alt=""
-            width={RUNNER_W_PX}
-            height={RUNNER_H_PX}
-            className="h-full w-full object-contain object-bottom"
-            draggable={false}
+          <DotLottieReact
+            dotLottieRefCallback={(inst) => {
+              dotLottieRef.current = inst
+            }}
+            src="/runner-trail.lottie"
+            loop
+            autoplay={false}
+            style={{ width: RUNNER_SIZE, height: RUNNER_SIZE * 1.15 }}
+            renderConfig={{ autoResize: true }}
           />
         </div>
       </div>
