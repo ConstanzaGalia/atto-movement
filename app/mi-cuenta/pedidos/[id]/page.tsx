@@ -4,7 +4,10 @@ import Link from "next/link"
 import { AttoEyebrow } from "@/components/atto/atto-eyebrow"
 import { SpecCell } from "@/components/atto/spec-cell"
 import { AdminStatusBadge } from "@/components/admin/ui"
+import { TransferPaymentWizard } from "@/components/transfer-payment-wizard"
+import { transferCustomerNote } from "@/lib/bank-details"
 import { SHIPPING_LABEL } from "@/lib/brand"
+import { getSiteSettings } from "@/lib/site-settings"
 
 const STATUS_LABELS: Record<string, string> = {
   pending: "Pendiente",
@@ -58,6 +61,10 @@ export default async function PedidoDetallePage({ params }: { params: Promise<{ 
     notFound()
   }
 
+  const payable = Math.max(0, Number(order.total_amount) - Number(order.gift_card_amount || 0))
+  const showTransfer = order.payment_status === "awaiting_transfer" && payable > 0
+  const settings = showTransfer ? await getSiteSettings(supabase) : null
+
   const { data: orderItems } = await supabase
     .from("order_items")
     .select("*")
@@ -94,6 +101,15 @@ export default async function PedidoDetallePage({ params }: { params: Promise<{ 
             )}
           </div>
         </div>
+
+        {showTransfer && settings && (
+          <TransferPaymentWizard
+            amount={payable}
+            orderId={order.id}
+            bank={settings.bank_details}
+            note={transferCustomerNote(settings.transfer_instructions)}
+          />
+        )}
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-px bg-outline-variant">
           <SpecCell

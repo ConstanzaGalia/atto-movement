@@ -198,7 +198,7 @@ export default async function HomePage() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
             {[
               { icon: Truck, title: "DESPACHO A TODO EL PAÍS", desc: "Express 24–48h a cumbre" },
-              { icon: CreditCard, title: "PAGO POR TRANSFERENCIA", desc: "Coordinamos por WhatsApp" },
+              { icon: CreditCard, title: "PAGO POR TRANSFERENCIA", desc: "Datos bancarios y comprobante por WhatsApp" },
               { icon: MessageCircle, title: "CANAL WHATSAPP DIRECTO", desc: "Coordinación real" },
             ].map(({ icon: Icon, title, desc }) => (
               <div
