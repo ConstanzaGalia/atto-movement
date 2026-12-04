@@ -8,6 +8,7 @@ import { adminNewOrderEmail } from "@/lib/email/templates/admin-new-order"
 import { upsertCustomerAccount } from "@/lib/customer-accounts"
 import { computeShippingCost, getSiteSettings } from "@/lib/site-settings"
 import { orderAccessUrl } from "@/lib/orders/access"
+import { paymentMethodLabel, paymentStatusLabel } from "@/lib/payments"
 import { releaseExpiredOrders } from "@/lib/orders/release-expired"
 import {
   CART_EMPTY_ERROR,
@@ -179,6 +180,7 @@ export async function POST(request: Request) {
 
   const shippingCost = computeShippingCost(subtotal, settings)
   let paymentMethod = rawPaymentMethod
+  // Efectivo es solo venta presencial, cargada por admin.
   if (!["transfer", "mercadopago", "account_credit"].includes(paymentMethod)) {
     paymentMethod = "transfer"
   }
@@ -255,8 +257,8 @@ export async function POST(request: Request) {
       customerEmail,
       customerPhone,
       totalAmount: Number(result.total_amount),
-      paymentMethod: result.payment_method,
-      paymentStatus: result.payment_status,
+      paymentMethod: paymentMethodLabel(result.payment_method),
+      paymentStatus: paymentStatusLabel(result.payment_status),
     })
     await sendEmail({ to: adminEmail, subject: adminMail.subject, html: adminMail.html })
   }

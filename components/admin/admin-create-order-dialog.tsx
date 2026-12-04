@@ -73,9 +73,9 @@ export function AdminCreateOrderDialog({
   const [customerPhone, setCustomerPhone] = useState("")
   const [shippingAddress, setShippingAddress] = useState("")
   const [notes, setNotes] = useState("")
-  const [paymentMethod, setPaymentMethod] = useState<"transfer" | "mercadopago" | "account_credit">(
-    "transfer"
-  )
+  const [paymentMethod, setPaymentMethod] = useState<
+    "transfer" | "mercadopago" | "account_credit" | "cash"
+  >("transfer")
   const [freeShipping, setFreeShipping] = useState(false)
   const [shippingCost, setShippingCost] = useState(String(DEFAULT_SHIPPING_BASE_COST))
   const [lines, setLines] = useState<LineDraft[]>([])
@@ -418,10 +418,16 @@ export function AdminCreateOrderDialog({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="transfer">Transferencia</SelectItem>
+                  <SelectItem value="cash">Efectivo</SelectItem>
                   <SelectItem value="account_credit">Cuenta corriente</SelectItem>
                   <SelectItem value="mercadopago">Mercado Pago</SelectItem>
                 </SelectContent>
               </Select>
+              {paymentMethod === "cash" && (
+                <p className="font-technical-micro text-atto-secondary mt-1 normal-case">
+                  Venta presencial. El pedido queda cobrado en efectivo.
+                </p>
+              )}
             </div>
             <div>
               <Label className="mb-1 block">Despacho</Label>

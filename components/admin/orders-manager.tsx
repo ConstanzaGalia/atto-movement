@@ -15,6 +15,13 @@ import {
   AdminStatusBadge,
 } from "@/components/admin/ui"
 import { AdminCreateOrderDialog } from "@/components/admin/admin-create-order-dialog"
+import {
+  isSettlementMethod,
+  orderPaymentLabel,
+  paymentMethodLabel,
+  PAYMENT_STATUS_LABELS,
+  type SettlementMethod,
+} from "@/lib/payments"
 
 type Order = {
   id: string
@@ -28,6 +35,8 @@ type Order = {
   created_at: string
   payment_status?: string
   payment_method?: string
+  settlement_method?: string | null
+  settled_via?: string | null
   payment_notes?: string | null
   paid_at?: string | null
   shipping_cost?: number
@@ -46,12 +55,12 @@ type OrderItem = {
   variant_size: string | null
 }
 
-const PAYMENT_LABELS: Record<string, string> = {
-  unpaid: "Sin pagar",
-  awaiting_transfer: "Espera transfer",
-  paid: "Pagado",
-  refunded: "Reembolsado",
-  on_account: "Cta. cte.",
+const PAYMENT_LABELS = PAYMENT_STATUS_LABELS
+
+function defaultSettlement(order: Order): SettlementMethod {
+  if (isSettlementMethod(order.settlement_method)) return order.settlement_method
+  if (isSettlementMethod(order.payment_method)) return order.payment_method
+  return "transfer"
 }
 
 const STATUS_LABELS: Record<string, string> = {
@@ -69,7 +78,9 @@ export function OrdersManager() {
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [statusFilter, setStatusFilter] = useState("all")
   const [paymentFilter, setPaymentFilter] = useState("all")
+  const [methodFilter, setMethodFilter] = useState("all")
   const [search, setSearch] = useState("")
+  const [settlementMethod, setSettlementMethod] = useState<SettlementMethod>("transfer")
   const [paymentNotes, setPaymentNotes] = useState("")
   const [internalNotes, setInternalNotes] = useState("")
   const [carrier, setCarrier] = useState("")
@@ -87,6 +98,14 @@ export function OrdersManager() {
 
     const { data } = await query
     let rows = (data as Order[]) || []
+    if (methodFilter !== "all") {
+      rows = rows.filter((o) => {
+        if (methodFilter === "gift_card") {
+          return o.payment_method === "gift_card" || Number(o.gift_card_amount || 0) > 0
+        }
+        return o.payment_method === methodFilter || o.settlement_method === methodFilter
+      })
+    }
     if (search.trim()) {
       const q = search.trim().toLowerCase()
       rows = rows.filter(
@@ -103,10 +122,11 @@ export function OrdersManager() {
 
   useEffect(() => {
     fetchOrders()
-  }, [statusFilter, paymentFilter])
+  }, [statusFilter, paymentFilter, methodFilter])
 
   const handleViewOrder = async (order: Order) => {
     setSelectedOrder(order)
+    setSettlementMethod(defaultSettlement(order))
     setPaymentNotes(order.payment_notes || "")
     setInternalNotes(order.internal_notes || "")
     setCarrier(order.shipping_carrier || "")
@@ -141,14 +161,27 @@ export function OrdersManager() {
         orderId: selectedOrder.id,
         paymentStatus,
         paymentNotes,
+        settlementMethod: paymentStatus === "paid" ? settlementMethod : undefined,
       }),
     })
     if (!response.ok) {
-      alert("Error al actualizar cobro")
+      const err = await response.json().catch(() => ({}))
+      alert(err.error || "Error al actualizar cobro")
       return
     }
     await fetchOrders()
-    setSelectedOrder({ ...selectedOrder, payment_status: paymentStatus, payment_notes: paymentNotes })
+    setSelectedOrder({
+      ...selectedOrder,
+      payment_status: paymentStatus,
+      payment_notes: paymentNotes,
+      settlement_method: paymentStatus === "paid" ? settlementMethod : null,
+      settled_via:
+        paymentStatus === "paid"
+          ? selectedOrder.payment_status === "on_account"
+            ? "account"
+            : "direct"
+          : null,
+    })
   }
 
   const saveInternalNotes = async () => {
@@ -241,6 +274,20 @@ export function OrdersManager() {
             <SelectItem value="refunded">Reembolsados</SelectItem>
           </SelectContent>
         </Select>
+        <Select value={methodFilter} onValueChange={setMethodFilter}>
+          <SelectTrigger className="rounded-none w-full sm:w-48 font-technical-data">
+            <SelectValue placeholder="Método" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Todos los métodos</SelectItem>
+            <SelectItem value="transfer">Transferencia</SelectItem>
+            <SelectItem value="mercadopago">Mercado Pago</SelectItem>
+            <SelectItem value="cash">Efectivo</SelectItem>
+            <SelectItem value="account_credit">Cuenta corriente</SelectItem>
+            <SelectItem value="gift_card">Gift card</SelectItem>
+            <SelectItem value="mixed">Mixto</SelectItem>
+          </SelectContent>
+        </Select>
         <button
           type="button"
           onClick={fetchOrders}
@@ -267,6 +314,9 @@ export function OrdersManager() {
                     </p>
                     <p className="font-technical-micro text-outline mt-1">
                       {new Date(order.created_at).toLocaleDateString("es-AR")}
+                      {order.settlement_method && order.settlement_method !== order.payment_method
+                        ? ` · cobro ${paymentMethodLabel(order.settlement_method)}`
+                        : ""}
                     </p>
                   </div>
                   <p className="font-technical-data font-bold shrink-0">
@@ -274,6 +324,10 @@ export function OrdersManager() {
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
+                  <AdminStatusBadge
+                    status={order.payment_method || "transfer"}
+                    label={orderPaymentLabel(order.payment_method, order.gift_card_amount)}
+                  />
                   <AdminStatusBadge
                     status={order.payment_status || "awaiting_transfer"}
                     label={PAYMENT_LABELS[order.payment_status || "awaiting_transfer"]}
@@ -309,6 +363,7 @@ export function OrdersManager() {
               <AdminTh>Fecha</AdminTh>
               <AdminTh>Cliente</AdminTh>
               <AdminTh>Total</AdminTh>
+              <AdminTh>Método</AdminTh>
               <AdminTh>Cobro</AdminTh>
               <AdminTh>Logística</AdminTh>
               <AdminTh></AdminTh>
@@ -324,6 +379,12 @@ export function OrdersManager() {
                     </div>
                   </AdminTd>
                   <AdminTd>$ {Number(order.total_amount).toLocaleString("es-AR")}</AdminTd>
+                  <AdminTd>
+                    <p>{orderPaymentLabel(order.payment_method, order.gift_card_amount)}</p>
+                    {order.settlement_method && order.settlement_method !== order.payment_method && (
+                      <p className="text-atto-secondary">Cobro: {paymentMethodLabel(order.settlement_method)}</p>
+                    )}
+                  </AdminTd>
                   <AdminTd>
                     <AdminStatusBadge
                       status={order.payment_status || "awaiting_transfer"}
@@ -390,7 +451,14 @@ export function OrdersManager() {
                 <p>
                   <span className="text-atto-secondary">Método</span>
                   <br />
-                  {selectedOrder.payment_method || "transfer"}
+                  {orderPaymentLabel(selectedOrder.payment_method, selectedOrder.gift_card_amount)}
+                  {selectedOrder.settlement_method &&
+                    selectedOrder.settlement_method !== selectedOrder.payment_method && (
+                      <span className="text-atto-secondary">
+                        {" "}
+                        · cobrado con {paymentMethodLabel(selectedOrder.settlement_method)}
+                      </span>
+                    )}
                 </p>
                 <p className="col-span-2">
                   <span className="text-atto-secondary">Dirección</span>
@@ -431,6 +499,21 @@ export function OrdersManager() {
                   status={selectedOrder.payment_status || "awaiting_transfer"}
                   label={PAYMENT_LABELS[selectedOrder.payment_status || "awaiting_transfer"]}
                 />
+                {selectedOrder.payment_status === "on_account" && (
+                  <p className="text-atto-secondary">
+                    Al marcarlo pagado se descuenta este pedido de la cuenta corriente. No lo cargues otra vez en la ficha.
+                  </p>
+                )}
+                <Select value={settlementMethod} onValueChange={(v) => setSettlementMethod(v as SettlementMethod)}>
+                  <SelectTrigger className="rounded-none font-technical-data">
+                    <SelectValue placeholder="Cobrado con" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="transfer">Cobrado con transferencia</SelectItem>
+                    <SelectItem value="mercadopago">Cobrado con Mercado Pago</SelectItem>
+                    <SelectItem value="cash">Cobrado con efectivo</SelectItem>
+                  </SelectContent>
+                </Select>
                 <Textarea
                   placeholder="Ref. transferencia / notas de pago"
                   value={paymentNotes}

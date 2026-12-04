@@ -41,7 +41,6 @@ export async function POST(request: Request) {
     await supabase
       .from("orders")
       .update({
-        payment_method: order.gift_card_amount > 0 ? "mixed" : "mercadopago",
         payment_status: "unpaid",
         updated_at: new Date().toISOString(),
       })
