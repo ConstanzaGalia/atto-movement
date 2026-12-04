@@ -5,6 +5,8 @@ import { createClient } from "@/lib/supabase/client"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { orderPaymentLabel, paymentMethodLabel, paymentStatusLabel, type SettlementMethod } from "@/lib/payments"
 import {
   Dialog,
   DialogContent,
@@ -45,6 +47,7 @@ type CreditMovement = {
   notes: string | null
   created_at: string
   order_id: string | null
+  payment_method?: string | null
 }
 
 type OrderRow = {
@@ -52,7 +55,16 @@ type OrderRow = {
   total_amount: number
   status: string
   payment_status: string
+  payment_method?: string | null
+  gift_card_amount?: number | null
+  settlement_method?: string | null
   created_at: string
+}
+
+const MOVEMENT_LABELS: Record<string, string> = {
+  charge: "Cargo",
+  payment: "Pago",
+  adjustment: "Ajuste",
 }
 
 export function CustomersManager() {
@@ -70,6 +82,7 @@ export function CustomersManager() {
   const [creditEnabled, setCreditEnabled] = useState(false)
   const [paymentAmount, setPaymentAmount] = useState("")
   const [paymentNotes, setPaymentNotes] = useState("")
+  const [paymentMethod, setPaymentMethod] = useState<SettlementMethod>("transfer")
   const [isCreateOpen, setIsCreateOpen] = useState(false)
   const [creating, setCreating] = useState(false)
   const [newName, setNewName] = useState("")
@@ -110,7 +123,9 @@ export function CustomersManager() {
 
     const { data: orderRows } = await supabase
       .from("orders")
-      .select("id, total_amount, status, payment_status, created_at")
+      .select(
+        "id, total_amount, status, payment_status, payment_method, gift_card_amount, settlement_method, created_at"
+      )
       .eq("customer_account_id", c.id)
       .order("created_at", { ascending: false })
     setOrders((orderRows as OrderRow[]) || [])
@@ -184,6 +199,7 @@ export function CustomersManager() {
         creditAccountId: credit.id,
         amount,
         notes: paymentNotes,
+        paymentMethod,
       }),
     })
     if (!res.ok) {
@@ -416,6 +432,16 @@ export function CustomersManager() {
                     placeholder="Nota / ref transfer"
                     className="rounded-none"
                   />
+                  <Select value={paymentMethod} onValueChange={(v) => setPaymentMethod(v as SettlementMethod)}>
+                    <SelectTrigger className="rounded-none font-technical-data">
+                      <SelectValue placeholder="Método del cobro" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="transfer">Transferencia</SelectItem>
+                      <SelectItem value="mercadopago">Mercado Pago</SelectItem>
+                      <SelectItem value="cash">Efectivo</SelectItem>
+                    </SelectContent>
+                  </Select>
                   <button type="button" onClick={registerPayment} className="border border-black px-3 py-2 font-label-caps">
                     Registrar pago a cuenta
                   </button>
@@ -423,7 +449,12 @@ export function CustomersManager() {
                     {movements.map((m) => (
                       <div key={m.id} className="flex justify-between font-technical-micro border-b border-outline-variant/50 py-1">
                         <span>
-                          {m.type} · {new Date(m.created_at).toLocaleDateString("es-AR")}
+                          {MOVEMENT_LABELS[m.type] || m.type}
+                          {m.type === "payment" && m.payment_method
+                            ? ` · ${paymentMethodLabel(m.payment_method)}`
+                            : ""}
+                          {" · "}
+                          {new Date(m.created_at).toLocaleDateString("es-AR")}
                         </span>
                         <span>$ {Number(m.amount).toLocaleString("es-AR")}</span>
                       </div>
@@ -439,7 +470,9 @@ export function CustomersManager() {
               {orders.map((o) => (
                 <div key={o.id} className="flex justify-between font-technical-data border-b border-outline-variant/40 py-1">
                   <span>
-                    {new Date(o.created_at).toLocaleDateString("es-AR")} · {o.payment_status}
+                    {new Date(o.created_at).toLocaleDateString("es-AR")} · {paymentStatusLabel(o.payment_status)} ·{" "}
+                    {orderPaymentLabel(o.payment_method, o.gift_card_amount)}
+                    {o.settlement_method ? ` · cobro ${paymentMethodLabel(o.settlement_method)}` : ""}
                   </span>
                   <span>$ {Number(o.total_amount).toLocaleString("es-AR")}</span>
                 </div>

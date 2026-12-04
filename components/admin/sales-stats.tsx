@@ -4,6 +4,7 @@ import { useState, useEffect } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { Input } from "@/components/ui/input"
 import { AdminPageHeader, AdminKpiStrip, AdminDataTable, AdminTableHead, AdminTh, AdminTd, AdminStatusBadge } from "@/components/admin/ui"
+import { orderPaymentLabel } from "@/lib/payments"
 
 function monthStart() {
   const d = new Date()
@@ -31,6 +32,9 @@ export function SalesStats() {
       total_amount: number
       status: string
       payment_status: string
+      payment_method?: string | null
+      gift_card_amount?: number | null
+      settlement_method?: string | null
       created_at: string
     }>
   >([])
@@ -68,7 +72,9 @@ export function SalesStats() {
 
     const { data: recent } = await supabase
       .from("orders")
-      .select("id, customer_name, total_amount, status, payment_status, created_at")
+      .select(
+        "id, customer_name, total_amount, status, payment_status, payment_method, gift_card_amount, settlement_method, created_at"
+      )
       .order("created_at", { ascending: false })
       .limit(5)
 
@@ -125,6 +131,8 @@ export function SalesStats() {
                       <p className="font-bold uppercase truncate">{o.customer_name}</p>
                       <p className="font-technical-micro text-atto-secondary">
                         {new Date(o.created_at).toLocaleDateString("es-AR")}
+                        {" · "}
+                        {orderPaymentLabel(o.payment_method, o.gift_card_amount)}
                       </p>
                     </div>
                     <p className="font-technical-data font-bold shrink-0">
@@ -142,6 +150,7 @@ export function SalesStats() {
               <AdminTableHead>
                 <AdminTh>Cliente</AdminTh>
                 <AdminTh>Total</AdminTh>
+                <AdminTh>Método</AdminTh>
                 <AdminTh>Cobro</AdminTh>
                 <AdminTh>Logística</AdminTh>
               </AdminTableHead>
@@ -153,6 +162,7 @@ export function SalesStats() {
                       <p className="text-atto-secondary">{new Date(o.created_at).toLocaleDateString("es-AR")}</p>
                     </AdminTd>
                     <AdminTd>$ {Number(o.total_amount).toLocaleString("es-AR")}</AdminTd>
+                    <AdminTd>{orderPaymentLabel(o.payment_method, o.gift_card_amount)}</AdminTd>
                     <AdminTd>
                       <AdminStatusBadge status={o.payment_status || "awaiting_transfer"} />
                     </AdminTd>

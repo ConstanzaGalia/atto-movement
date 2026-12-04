@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server"
 import { NextResponse } from "next/server"
 import { requireAdmin } from "@/lib/auth/admin"
+import { isSettlementMethod, roundMoney } from "@/lib/payments"
 
 export async function POST(request: Request) {
   const auth = await requireAdmin()
@@ -8,10 +9,16 @@ export async function POST(request: Request) {
     return auth.response ?? NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
 
-  const { creditAccountId, amount, notes } = await request.json()
+  const { creditAccountId, amount, notes, paymentMethod } = await request.json()
   const value = Number(amount)
   if (!creditAccountId || !value || value <= 0) {
     return NextResponse.json({ error: "Monto inválido" }, { status: 400 })
+  }
+  if (!isSettlementMethod(paymentMethod)) {
+    return NextResponse.json(
+      { error: "Elegí cómo se cobró: transferencia, Mercado Pago o efectivo" },
+      { status: 400 }
+    )
   }
 
   const supabase = await createClient({ role: "service_role" })
@@ -25,22 +32,24 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Cuenta no encontrada" }, { status: 404 })
   }
 
-  const newBalance = Math.max(0, Math.round((Number(credit.balance) - value) * 100) / 100)
+  const newBalance = Math.max(0, roundMoney(Number(credit.balance) - value))
 
-  await supabase.from("credit_movements").insert({
+  const { error: insertError } = await supabase.from("credit_movements").insert({
     credit_account_id: creditAccountId,
     type: "payment",
     amount: value,
     notes: notes || "Pago a cuenta",
+    payment_method: paymentMethod,
     created_by: auth.user.id,
   })
+  if (insertError) return NextResponse.json({ error: insertError.message }, { status: 500 })
 
-  await supabase
+  const { error: balanceError } = await supabase
     .from("credit_accounts")
     .update({ balance: newBalance, updated_at: new Date().toISOString() })
     .eq("id", creditAccountId)
+  if (balanceError) return NextResponse.json({ error: balanceError.message }, { status: 500 })
 
-  // Mark oldest on_account orders as paid while amount covers them
   let remaining = value
   const { data: openOrders } = await supabase
     .from("orders")
@@ -51,8 +60,7 @@ export async function POST(request: Request) {
 
   for (const order of openOrders || []) {
     if (remaining <= 0) break
-    const due =
-      Math.round((Number(order.total_amount) - Number(order.gift_card_amount || 0)) * 100) / 100
+    const due = roundMoney(Number(order.total_amount) - Number(order.gift_card_amount || 0))
     if (remaining + 0.001 >= due) {
       await supabase
         .from("orders")
@@ -61,10 +69,12 @@ export async function POST(request: Request) {
           paid_at: new Date().toISOString(),
           stock_held_until: null,
           payment_notes: notes || "Cobrado vía cuenta corriente",
+          settlement_method: paymentMethod,
+          settled_via: "account",
           updated_at: new Date().toISOString(),
         })
         .eq("id", order.id)
-      remaining = Math.round((remaining - due) * 100) / 100
+      remaining = roundMoney(remaining - due)
     }
   }
 

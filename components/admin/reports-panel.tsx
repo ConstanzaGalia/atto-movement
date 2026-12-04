@@ -4,15 +4,33 @@ import { useEffect, useMemo, useState } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { Input } from "@/components/ui/input"
 import { AdminPageHeader, AdminKpiStrip, AdminDataTable, AdminTableHead, AdminTh, AdminTd } from "@/components/admin/ui"
+import {
+  addCreditCollection,
+  orderPaymentLabel,
+  paymentMethodLabel,
+  paymentStatusLabel,
+  sortedMoneyRows,
+  splitOrderCollection,
+  splitOrderSale,
+} from "@/lib/payments"
 
 type Order = {
   id: string
   total_amount: number
+  gift_card_amount?: number | null
   payment_status: string
   payment_method: string
+  settlement_method?: string | null
+  settled_via?: string | null
   status: string
   created_at: string
+  paid_at?: string | null
   customer_name: string
+}
+
+type CreditPayment = {
+  amount: number
+  payment_method: string | null
 }
 
 type OrderItem = {
@@ -37,6 +55,8 @@ export function ReportsPanel() {
   const [to, setTo] = useState(today())
   const [orders, setOrders] = useState<Order[]>([])
   const [items, setItems] = useState<OrderItem[]>([])
+  const [creditPayments, setCreditPayments] = useState<CreditPayment[]>([])
+  const [collectedOrders, setCollectedOrders] = useState<Order[]>([])
 
   const load = async () => {
     const fromIso = new Date(from).toISOString()
@@ -44,7 +64,9 @@ export function ReportsPanel() {
     toDate.setHours(23, 59, 59, 999)
     const { data } = await supabase
       .from("orders")
-      .select("id, total_amount, payment_status, payment_method, status, created_at, customer_name")
+      .select(
+        "id, total_amount, gift_card_amount, payment_status, payment_method, settlement_method, settled_via, status, created_at, paid_at, customer_name"
+      )
       .gte("created_at", fromIso)
       .lte("created_at", toDate.toISOString())
       .order("created_at", { ascending: false })
@@ -62,6 +84,29 @@ export function ReportsPanel() {
     } else {
       setItems([])
     }
+
+    const { data: collected } = await supabase
+      .from("orders")
+      .select(
+        "id, total_amount, gift_card_amount, payment_status, payment_method, settlement_method, settled_via, status, created_at, paid_at, customer_name"
+      )
+      .eq("payment_status", "paid")
+      .gte("paid_at", fromIso)
+      .lte("paid_at", toDate.toISOString())
+    const collectedRows = ((collected as Order[]) || []).filter((order) => order.status !== "cancelled")
+    const legacyPaid = rows.filter(
+      (order) => order.payment_status === "paid" && order.status !== "cancelled" && !order.paid_at
+    )
+    const seen = new Set(collectedRows.map((order) => order.id))
+    setCollectedOrders([...collectedRows, ...legacyPaid.filter((order) => !seen.has(order.id))])
+
+    const { data: payments } = await supabase
+      .from("credit_movements")
+      .select("amount, payment_method, type, created_at")
+      .eq("type", "payment")
+      .gte("created_at", fromIso)
+      .lte("created_at", toDate.toISOString())
+    setCreditPayments((payments as CreditPayment[]) || [])
   }
 
   useEffect(() => {
@@ -76,14 +121,18 @@ export function ReportsPanel() {
   const netSales = paidOrders.reduce((s, o) => s + Number(o.total_amount), 0)
   const avgTicket = paidOrders.length ? netSales / paidOrders.length : 0
 
-  const byMethod = useMemo(() => {
+  const bySaleMethod = useMemo(() => {
     const map = new Map<string, number>()
-    for (const o of paidOrders) {
-      const key = o.payment_method || "transfer"
-      map.set(key, (map.get(key) || 0) + Number(o.total_amount))
-    }
-    return Array.from(map.entries())
+    for (const order of paidOrders) splitOrderSale(order, map)
+    return sortedMoneyRows(map)
   }, [paidOrders])
+
+  const byCollection = useMemo(() => {
+    const map = new Map<string, number>()
+    for (const order of collectedOrders) splitOrderCollection(order, map)
+    for (const payment of creditPayments) addCreditCollection(map, payment.payment_method, Number(payment.amount))
+    return sortedMoneyRows(map)
+  }, [collectedOrders, creditPayments])
 
   const topProducts = useMemo(() => {
     const paidIds = new Set(paidOrders.map((o) => o.id))
@@ -102,17 +151,29 @@ export function ReportsPanel() {
   }, [items, paidOrders])
 
   const exportCsv = () => {
-    const header = ["id", "fecha", "cliente", "total", "payment_status", "payment_method", "status"]
+    const header = [
+      "id",
+      "fecha",
+      "cliente",
+      "total",
+      "gift_card",
+      "estado_cobro",
+      "metodo_pedido",
+      "cobrado_con",
+      "status",
+    ]
     const lines = [
       header.join(","),
       ...orders.map((o) =>
         [
           o.id,
           o.created_at,
-          `"${o.customer_name.replaceAll('"', '""')}"`,
+          `"${(o.customer_name || "").replaceAll('"', '""')}"`,
           o.total_amount,
-          o.payment_status,
-          o.payment_method,
+          o.gift_card_amount || 0,
+          paymentStatusLabel(o.payment_status),
+          orderPaymentLabel(o.payment_method, o.gift_card_amount),
+          o.settlement_method ? paymentMethodLabel(o.settlement_method) : "",
           o.status,
         ].join(",")
       ),
@@ -131,7 +192,7 @@ export function ReportsPanel() {
       <AdminPageHeader
         eyebrow="OPS // REPORTES"
         title="Reportes"
-        description="Ventas netas = pedidos pagados, sin cancelados."
+        description="Ventas netas = pedidos pagados, sin cancelados. La gift card se parte del resto. Los pagos de cuenta corriente entran por el instrumento con el que se cobraron."
         action={
           <button type="button" onClick={exportCsv} className="border border-black px-3 py-2 font-label-caps">
             Export CSV
@@ -163,22 +224,41 @@ export function ReportsPanel() {
       />
 
       <div className="grid md:grid-cols-2 gap-6">
-        <div>
-          <p className="font-technical-micro text-outline uppercase mb-2">Por método de pago</p>
-          <AdminDataTable compact>
-            <AdminTableHead>
-              <AdminTh>Método</AdminTh>
-              <AdminTh>Total</AdminTh>
-            </AdminTableHead>
-            <tbody>
-              {byMethod.map(([method, total]) => (
-                <tr key={method}>
-                  <AdminTd>{method}</AdminTd>
-                  <AdminTd>$ {total.toLocaleString("es-AR")}</AdminTd>
-                </tr>
-              ))}
-            </tbody>
-          </AdminDataTable>
+        <div className="space-y-6">
+          <div>
+            <p className="font-technical-micro text-outline uppercase mb-2">Ventas por método del pedido</p>
+            <AdminDataTable compact>
+              <AdminTableHead>
+                <AdminTh>Método</AdminTh>
+                <AdminTh>Total</AdminTh>
+              </AdminTableHead>
+              <tbody>
+                {bySaleMethod.map((row) => (
+                  <tr key={row.method}>
+                    <AdminTd>{row.label}</AdminTd>
+                    <AdminTd>$ {row.amount.toLocaleString("es-AR")}</AdminTd>
+                  </tr>
+                ))}
+              </tbody>
+            </AdminDataTable>
+          </div>
+          <div>
+            <p className="font-technical-micro text-outline uppercase mb-2">Cobros por instrumento</p>
+            <AdminDataTable compact>
+              <AdminTableHead>
+                <AdminTh>Instrumento</AdminTh>
+                <AdminTh>Entró</AdminTh>
+              </AdminTableHead>
+              <tbody>
+                {byCollection.map((row) => (
+                  <tr key={row.method}>
+                    <AdminTd>{row.label}</AdminTd>
+                    <AdminTd>$ {row.amount.toLocaleString("es-AR")}</AdminTd>
+                  </tr>
+                ))}
+              </tbody>
+            </AdminDataTable>
+          </div>
         </div>
         <div>
           <p className="font-technical-micro text-outline uppercase mb-2">Top productos</p>

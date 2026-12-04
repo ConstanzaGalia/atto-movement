@@ -8,6 +8,7 @@ import { sendEmail } from "@/lib/email/client"
 import { orderCreatedEmail } from "@/lib/email/templates/order-created"
 import { adminNewOrderEmail } from "@/lib/email/templates/admin-new-order"
 import { orderAccessUrl } from "@/lib/orders/access"
+import { paymentMethodLabel, paymentStatusLabel } from "@/lib/payments"
 import { releaseExpiredOrders } from "@/lib/orders/release-expired"
 
 function mapPlaceOrderError(message: string) {
@@ -65,7 +66,7 @@ export async function POST(request: Request) {
   }
 
   let paymentMethod = rawPaymentMethod
-  if (!["transfer", "mercadopago", "account_credit"].includes(paymentMethod)) {
+  if (!["transfer", "mercadopago", "account_credit", "cash"].includes(paymentMethod)) {
     paymentMethod = "transfer"
   }
   if (useAccountCredit) paymentMethod = "account_credit"
@@ -185,6 +186,7 @@ export async function POST(request: Request) {
       user_id: null,
       customer_account_id: customerAccountId,
       payment_method: paymentMethod,
+      allow_cash: paymentMethod === "cash",
       shipping_cost: shippingCost,
       gift_card_code: null,
       use_account_credit: useAccountCredit,
@@ -230,8 +232,8 @@ export async function POST(request: Request) {
       customerEmail,
       customerPhone,
       totalAmount: Number(result.total_amount),
-      paymentMethod: result.payment_method,
-      paymentStatus: result.payment_status,
+      paymentMethod: paymentMethodLabel(result.payment_method),
+      paymentStatus: paymentStatusLabel(result.payment_status),
     })
     await sendEmail({ to: adminEmail, subject: adminMail.subject, html: adminMail.html })
   }
