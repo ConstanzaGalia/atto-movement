@@ -6,8 +6,9 @@ import { useRouter } from "next/navigation"
 import Image from "next/image"
 import { ArrowRight, MessageCircle } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
-import { PaymentWhatsAppNotice } from "@/components/payment-whatsapp-notice"
+import { TransferPaymentWizard } from "@/components/transfer-payment-wizard"
 import { usePromotions } from "@/contexts/promotions-context"
+import { EMPTY_BANK_DETAILS, parseBankDetails, transferCustomerNote, type BankDetails } from "@/lib/bank-details"
 import { EXIT_BRIEFING, SHIPPING_LABEL, WHATSAPP_URL } from "@/lib/brand"
 import { computeShippingCost } from "@/lib/site-settings"
 
@@ -58,9 +59,8 @@ export function CheckoutForm({ cartItems }: { cartItems: CartItem[] }) {
   const [giftPreview, setGiftPreview] = useState<number | null>(null)
   const [shippingBase, setShippingBase] = useState(5000)
   const [freeThreshold, setFreeThreshold] = useState(50000)
-  const [transferInstructions, setTransferInstructions] = useState(
-    "Te enviamos los datos de transferencia por WhatsApp al confirmar el pedido."
-  )
+  const [transferNote, setTransferNote] = useState("")
+  const [bank, setBank] = useState<BankDetails>({ ...EMPTY_BANK_DETAILS })
   const [creditAvailable, setCreditAvailable] = useState(false)
   const router = useRouter()
   const supabase = createClient()
@@ -87,7 +87,8 @@ export function CheckoutForm({ cartItems }: { cartItems: CartItem[] }) {
         for (const row of settings || []) {
           if (row.key === "shipping_base_cost") setShippingBase(Number(row.value) || 0)
           if (row.key === "free_shipping_threshold") setFreeThreshold(Number(row.value) || 50000)
-          if (row.key === "transfer_instructions") setTransferInstructions(row.value)
+          if (row.key === "transfer_instructions") setTransferNote(transferCustomerNote(row.value))
+          if (row.key === "bank_details") setBank(parseBankDetails(row.value))
         }
 
         const {
@@ -259,7 +260,7 @@ export function CheckoutForm({ cartItems }: { cartItems: CartItem[] }) {
           <div className="space-y-2">
             {(
               [
-                { id: "transfer", label: "Transferencia bancaria", desc: transferInstructions },
+                { id: "transfer", label: "Transferencia bancaria", desc: "Datos bancarios en los pasos de abajo" },
                 { id: "mercadopago", label: "MercadoPago", desc: "Tarjeta o dinero en cuenta MP" },
                 ...(creditAvailable
                   ? [{ id: "account_credit" as const, label: "Cuenta corriente", desc: "Cargo a tu cuenta habilitada" }]
@@ -286,6 +287,10 @@ export function CheckoutForm({ cartItems }: { cartItems: CartItem[] }) {
               </label>
             ))}
           </div>
+
+          {paymentMethod === "transfer" && payable > 0 && (
+            <TransferPaymentWizard amount={payable} bank={bank} note={transferNote} />
+          )}
 
           <div className="flex gap-2 items-end">
             <div className="flex-1">
@@ -359,7 +364,6 @@ export function CheckoutForm({ cartItems }: { cartItems: CartItem[] }) {
               <span className="font-headline-md font-bold">$ {payable.toLocaleString("es-AR")}</span>
             </div>
           </div>
-          {paymentMethod === "transfer" && <PaymentWhatsAppNotice />}
           <a
             href={WHATSAPP_URL}
             target="_blank"

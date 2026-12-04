@@ -6,6 +6,13 @@ import { createClient } from "@/lib/supabase/client"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { AdminPageHeader } from "@/components/admin/ui"
+import {
+  EMPTY_BANK_DETAILS,
+  parseBankDetails,
+  serializeBankDetails,
+  transferCustomerNote,
+  type BankDetails,
+} from "@/lib/bank-details"
 
 export function SiteSettingsManager() {
   const supabase = createClient()
@@ -13,6 +20,7 @@ export function SiteSettingsManager() {
   const [freeThreshold, setFreeThreshold] = useState("50000")
   const [adminEmail, setAdminEmail] = useState("")
   const [transferInstructions, setTransferInstructions] = useState("")
+  const [bank, setBank] = useState<BankDetails>({ ...EMPTY_BANK_DETAILS })
   const [holdHours, setHoldHours] = useState("48")
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
@@ -24,7 +32,8 @@ export function SiteSettingsManager() {
         if (row.key === "shipping_base_cost") setShippingBase(row.value)
         if (row.key === "free_shipping_threshold") setFreeThreshold(row.value)
         if (row.key === "admin_notify_email") setAdminEmail(row.value)
-        if (row.key === "transfer_instructions") setTransferInstructions(row.value)
+        if (row.key === "transfer_instructions") setTransferInstructions(transferCustomerNote(row.value))
+        if (row.key === "bank_details") setBank(parseBankDetails(row.value))
         if (row.key === "unpaid_hold_hours") setHoldHours(row.value)
       }
     }
@@ -38,7 +47,8 @@ export function SiteSettingsManager() {
       { key: "shipping_base_cost", value: String(Number(shippingBase) || 0) },
       { key: "free_shipping_threshold", value: String(Number(freeThreshold) || 0) },
       { key: "admin_notify_email", value: adminEmail.trim() },
-      { key: "transfer_instructions", value: transferInstructions },
+      { key: "transfer_instructions", value: transferInstructions.trim() },
+      { key: "bank_details", value: serializeBankDetails(bank) },
       { key: "unpaid_hold_hours", value: String(Math.min(720, Math.max(1, Number(holdHours) || 48))) },
     ]
     for (const row of rows) {
@@ -62,7 +72,7 @@ export function SiteSettingsManager() {
         <AdminPageHeader
           eyebrow="OPS // CONFIG"
           title="Configuración"
-          description="Envío, alertas admin y copy de transferencia."
+          description="Envío, alertas y los datos bancarios que ve el cliente al transferir."
         />
         <div className="border border-outline-variant bg-white p-4 grid md:grid-cols-2 gap-4">
           <div>
@@ -88,11 +98,55 @@ export function SiteSettingsManager() {
               className="rounded-none normal-case"
             />
           </div>
+          <div>
+            <label className="font-technical-micro text-outline uppercase block mb-1">Titular de la cuenta</label>
+            <Input
+              value={bank.holder}
+              onChange={(e) => setBank({ ...bank, holder: e.target.value })}
+              className="rounded-none normal-case"
+            />
+          </div>
+          <div>
+            <label className="font-technical-micro text-outline uppercase block mb-1">Banco</label>
+            <Input
+              value={bank.bank}
+              onChange={(e) => setBank({ ...bank, bank: e.target.value })}
+              className="rounded-none normal-case"
+            />
+          </div>
+          <div>
+            <label className="font-technical-micro text-outline uppercase block mb-1">Alias</label>
+            <Input
+              value={bank.alias}
+              onChange={(e) => setBank({ ...bank, alias: e.target.value })}
+              className="rounded-none normal-case"
+            />
+          </div>
+          <div>
+            <label className="font-technical-micro text-outline uppercase block mb-1">CBU / CVU</label>
+            <Input
+              value={bank.cbu}
+              onChange={(e) => setBank({ ...bank, cbu: e.target.value })}
+              className="rounded-none"
+              inputMode="numeric"
+            />
+          </div>
           <div className="md:col-span-2">
-            <label className="font-technical-micro text-outline uppercase block mb-1">Instrucciones transferencia</label>
+            <label className="font-technical-micro text-outline uppercase block mb-1">CUIT / CUIL</label>
+            <Input
+              value={bank.cuit}
+              onChange={(e) => setBank({ ...bank, cuit: e.target.value })}
+              className="rounded-none"
+            />
+          </div>
+          <div className="md:col-span-2">
+            <label className="font-technical-micro text-outline uppercase block mb-1">
+              Nota para el cliente (opcional)
+            </label>
             <Textarea
               value={transferInstructions}
               onChange={(e) => setTransferInstructions(e.target.value)}
+              placeholder="Ej. Transferí desde una cuenta a tu nombre."
               className="rounded-none normal-case"
               rows={3}
             />
