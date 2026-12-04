@@ -39,6 +39,19 @@ export function HeroSection() {
           className="block md:hidden w-full h-auto"
           sizes="100vw"
         />
+        <div className="pointer-events-none absolute inset-0 z-[1]" aria-hidden="true">
+          <span className="hero-atto-mark">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/hero-atto-wordmark.png"
+              alt=""
+              width={222}
+              height={97}
+              draggable={false}
+              className="hero-atto-mark-img"
+            />
+          </span>
+        </div>
       </div>
 
       <div className="relative z-10 w-full px-atto py-10 lg:py-14">
