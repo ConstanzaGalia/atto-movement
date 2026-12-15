@@ -99,12 +99,18 @@ export function CartClient({ initialItems }: { initialItems: CartItem[] }) {
     }
   }
 
-  const total = items.reduce((sum, item) => {
-    const { finalPrice } = promotions?.getDiscountedPrice(item.products.id, item.products.price) ?? {
-      finalPrice: item.products.price,
-    }
-    return sum + finalPrice * item.quantity
-  }, 0)
+  const quote = promotions?.quoteCart(
+    items.map((item) => ({
+      key: item.id,
+      productId: item.products.id,
+      unitPrice: item.products.price,
+      quantity: item.quantity,
+    }))
+  )
+  const listTotal = items.reduce((sum, item) => sum + item.products.price * item.quantity, 0)
+  const total = quote?.subtotal ?? listTotal
+  const savings = Math.max(0, Math.round((listTotal - total) * 100) / 100)
+  const quoteLine = (id: string) => quote?.lines.find((line) => line.key === id)
 
   const itemCount = items.reduce((sum, item) => sum + item.quantity, 0)
   const freeShippingProgress = Math.min(100, (total / FREE_SHIPPING_THRESHOLD) * 100)
@@ -200,12 +206,11 @@ export function CartClient({ initialItems }: { initialItems: CartItem[] }) {
             </div>
 
             {items.map((item) => {
-              const { finalPrice, label } = promotions?.getDiscountedPrice(
-                item.products.id,
-                item.products.price
-              ) ?? { finalPrice: item.products.price, label: null }
-              const hasDiscount = finalPrice < item.products.price
-              const lineTotal = finalPrice * item.quantity
+              const priced = quoteLine(item.id)
+              const lineTotal = priced?.chargeTotal ?? item.products.price * item.quantity
+              const listLine = item.products.price * item.quantity
+              const hasDiscount = lineTotal < listLine - 0.009
+              const label = priced?.uiLabel ?? null
               const maxStock = item.variant_size_id
                 ? (item.product_variant_sizes?.stock ?? 0)
                 : item.variant_id
@@ -272,9 +277,9 @@ export function CartClient({ initialItems }: { initialItems: CartItem[] }) {
                           <div className="bg-surface-container-low px-2 py-1.5">
                             <span className="font-technical-micro text-outline block">PRECIO</span>
                             <span className="font-technical-data font-bold">
-                              $ {finalPrice.toLocaleString("es-AR")}
-                              {hasDiscount && label && (
-                                <span className="text-atto-secondary ml-1">({label})</span>
+                              $ {item.products.price.toLocaleString("es-AR")}
+                              {label && (
+                                <span className="ml-1 bg-black px-1 py-0.5 text-white">{label}</span>
                               )}
                             </span>
                           </div>
@@ -303,7 +308,12 @@ export function CartClient({ initialItems }: { initialItems: CartItem[] }) {
                             <Plus className="h-3.5 w-3.5" />
                           </button>
                         </div>
-                        <p className="font-headline-sm font-bold">
+                        <p className="font-headline-sm font-bold text-right">
+                          {hasDiscount && (
+                            <span className="block font-technical-micro text-atto-secondary line-through font-normal">
+                              $ {listLine.toLocaleString("es-AR")}
+                            </span>
+                          )}
                           $ {lineTotal.toLocaleString("es-AR")} ARS
                         </p>
                       </div>
@@ -319,11 +329,24 @@ export function CartClient({ initialItems }: { initialItems: CartItem[] }) {
               <h2 className="font-headline-sm uppercase text-black font-bold tracking-tight border-b border-surface-container-high pb-4">
                 {EXIT_BRIEFING}
               </h2>
+              {quote?.hint && (
+                <p className="border border-black bg-black px-3 py-2 font-technical-data text-white normal-case">
+                  {quote.hint}
+                </p>
+              )}
               <div className="space-y-3 font-technical-data">
                 <div className="flex justify-between uppercase">
                   <span className="text-atto-secondary">Subtotal</span>
-                  <span className="font-bold">$ {total.toLocaleString("es-AR")} ARS</span>
+                  <span className="font-bold">$ {listTotal.toLocaleString("es-AR")} ARS</span>
                 </div>
+                {savings > 0 && (
+                  <div className="flex justify-between uppercase">
+                    <span className="text-atto-secondary">
+                      {quote?.appliedBundle?.name ?? "Descuento"}
+                    </span>
+                    <span className="font-bold">− $ {savings.toLocaleString("es-AR")}</span>
+                  </div>
+                )}
                 <div className="flex justify-between uppercase">
                   <span className="text-atto-secondary">{SHIPPING_LABEL}</span>
                   <span className="font-bold">

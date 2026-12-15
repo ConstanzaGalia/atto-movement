@@ -7,11 +7,7 @@ import { usePromotions } from "@/contexts/promotions-context"
 
 export function HeroCTA() {
   const promotions = usePromotions()
-  const promoName =
-    promotions?.data?.siteWide?.name ||
-    (promotions?.data?.byProduct && Object.keys(promotions.data.byProduct).length > 0
-      ? "Ofertas especiales"
-      : null)
+  const promoName = promotions?.loading ? null : promotions?.bannerText ?? null
 
   if (promoName && !promotions?.loading) {
     return (

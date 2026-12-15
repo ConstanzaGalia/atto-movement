@@ -206,9 +206,16 @@ export function ProductSearchDialog({
               </div>
             ) : (
               results.map((product) => {
-                const { finalPrice, label } = promotions
-                  ? promotions.getDiscountedPrice(product.id, product.price)
-                  : { finalPrice: product.price, label: null }
+                const offer = promotions
+                  ? promotions.getOffer(product.id, product.price)
+                  : {
+                      finalPrice: product.price,
+                      saleLabel: null,
+                      bundleLabel: null,
+                      bundleHint: null,
+                      bundleName: null,
+                    }
+                const finalPrice = offer.finalPrice
                 const hasDiscount = finalPrice < product.price
                 const colors = product.colors.slice(0, 3).join(" · ")
 
@@ -243,8 +250,13 @@ export function ProductSearchDialog({
                       <span className="font-technical-data text-black font-bold whitespace-nowrap">
                         $ {finalPrice.toLocaleString("es-AR")}
                       </span>
-                      {label ? (
-                        <span className="block font-technical-micro text-black">{label}</span>
+                      {offer.bundleLabel ? (
+                        <span className="mt-1 inline-block bg-black px-1.5 py-0.5 font-technical-micro text-white uppercase">
+                          {offer.bundleLabel}
+                        </span>
+                      ) : null}
+                      {offer.saleLabel ? (
+                        <span className="block font-technical-micro text-black">{offer.saleLabel}</span>
                       ) : null}
                     </div>
                   </CommandItem>

@@ -45,14 +45,8 @@ export function AttoSiteHeader() {
   const supabase = createClient()
   const promotions = usePromotions()
 
-  const promoName =
-    promotions?.data?.siteWide?.name ||
-    (promotions?.data?.byProduct && Object.keys(promotions.data.byProduct).length > 0
-      ? "¡Ofertas especiales en productos seleccionados!"
-      : null)
-
-  const tickerText =
-    promoName && !promotions?.loading ? `PROMO // ${promoName}` : MARQUEE_DEFAULT
+  const promoName = promotions?.loading ? null : promotions?.bannerText ?? null
+  const tickerText = promoName ? `PROMO // ${promoName}` : MARQUEE_DEFAULT
 
   useEffect(() => {
     setMounted(true)
@@ -176,16 +170,24 @@ export function AttoSiteHeader() {
 
   return (
     <header className="fixed top-0 left-0 right-0 z-50 bg-surface-container-lowest/90 backdrop-blur-md border-b border-surface-container-high">
-      <div className="w-full bg-surface-container-low border-b border-surface-container py-1.5 px-atto overflow-hidden">
-        <div className="flex items-center justify-between font-technical-micro text-atto-secondary">
+      <div
+        className={`w-full border-b py-1.5 px-atto overflow-hidden ${
+          promoName
+            ? "bg-black border-black text-white"
+            : "bg-surface-container-low border-surface-container text-atto-secondary"
+        }`}
+        role={promoName ? "region" : undefined}
+        aria-label={promoName ? "Promoción vigente" : undefined}
+      >
+        <div className="flex items-center justify-between font-technical-micro">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="inline-block w-1.5 h-1.5 bg-black shrink-0" />
-            <span className="font-medium tracking-tight sm:tracking-widest truncate">
+            <span className={`inline-block w-1.5 h-1.5 shrink-0 ${promoName ? "bg-white" : "bg-black"}`} />
+            <span className={`font-medium tracking-tight sm:tracking-widest truncate ${promoName ? "text-white" : ""}`}>
               {tickerText}
             </span>
           </div>
-          <div className="hidden md:flex items-center gap-4 shrink-0">
-            <span className="text-black font-semibold">■ LIVE MATRIX</span>
+          <div className={`hidden md:flex items-center gap-4 shrink-0 ${promoName ? "text-white/80" : ""}`}>
+            <span className={`font-semibold ${promoName ? "text-white" : "text-black"}`}>■ LIVE MATRIX</span>
             <span>AR // UTC-3</span>
           </div>
         </div>

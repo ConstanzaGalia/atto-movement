@@ -39,9 +39,10 @@ export function ProductCard({ product, variantSizes = [], variantIds = [] }: Pro
   const [selectedSizeId, setSelectedSizeId] = useState<string | null>(null)
   const [isAdding, setIsAdding] = useState(false)
 
-  const { finalPrice, label } = promotions
-    ? promotions.getDiscountedPrice(product.id, product.price)
-    : { finalPrice: product.price, label: null }
+  const offer = promotions
+    ? promotions.getOffer(product.id, product.price)
+    : { finalPrice: product.price, saleLabel: null, bundleLabel: null, bundleHint: null, bundleName: null }
+  const finalPrice = offer.finalPrice
   const hasDiscount = finalPrice < product.price
 
   useEffect(() => {
@@ -136,9 +137,22 @@ export function ProductCard({ product, variantSizes = [], variantIds = [] }: Pro
           fill
           className="object-cover object-center group-hover:scale-105 transition-transform duration-500"
         />
-        {hasDiscount && (
-          <span className="absolute top-3 left-3 bg-black text-white font-technical-micro px-2 py-0.5 uppercase tracking-wider">
-            {label || "SALE"}
+        {(offer.bundleLabel || offer.saleLabel) && (
+          <span className="absolute top-3 left-3 flex flex-col items-start gap-1">
+            {offer.bundleLabel && (
+              <span className="bg-black text-white font-technical-micro px-2 py-0.5 uppercase tracking-wider">
+                {offer.bundleLabel}
+              </span>
+            )}
+            {offer.saleLabel && (
+              <span
+                className={`font-technical-micro px-2 py-0.5 uppercase tracking-wider ${
+                  offer.bundleLabel ? "bg-white text-black border border-black" : "bg-black text-white"
+                }`}
+              >
+                {offer.saleLabel}
+              </span>
+            )}
           </span>
         )}
       </Link>

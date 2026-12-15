@@ -6,13 +6,9 @@ const MARQUEE_REPEAT = 8
 
 export function PromoBanner() {
   const promotions = usePromotions()
-  const promoName =
-    promotions?.data?.siteWide?.name ||
-    (promotions?.data?.byProduct && Object.keys(promotions.data.byProduct).length > 0
-      ? "¡Ofertas especiales en productos seleccionados!"
-      : null)
+  const promoName = promotions?.loading ? null : promotions?.bannerText ?? null
 
-  if (!promoName || promotions?.loading) return null
+  if (!promoName) return null
 
   const items = Array.from({ length: MARQUEE_REPEAT }, () => promoName)
 

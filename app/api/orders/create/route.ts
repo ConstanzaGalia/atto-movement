@@ -1,7 +1,8 @@
 import { createClient } from "@/lib/supabase/server"
 import { NextResponse } from "next/server"
 import { cookies } from "next/headers"
-import { getApplicableDiscount } from "@/lib/promotions"
+import { fetchActivePromotions } from "@/lib/promotions"
+import { expandPricedLines, type CatalogOrderLine } from "@/lib/promotions-pricing"
 import { sendEmail } from "@/lib/email/client"
 import { orderCreatedEmail } from "@/lib/email/templates/order-created"
 import { adminNewOrderEmail } from "@/lib/email/templates/admin-new-order"
@@ -132,19 +133,9 @@ export async function POST(request: Request) {
   }
 
   const settings = await getSiteSettings(supabase)
-  const items: {
-    product_id: string
-    product_name: string
-    product_price: number
-    quantity: number
-    variant_id: string | null
-    variant_color: string | null
-    variant_size_id: string | null
-    variant_size: string | null
-  }[] = []
+  const catalogLines: CatalogOrderLine[] = []
 
-  let subtotal = 0
-  for (const row of cartItems) {
+  for (const [index, row] of cartItems.entries()) {
     const product = one(row.products)
     const variant = one(row.product_variants)
     const size = one(row.product_variant_sizes)
@@ -157,26 +148,27 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: CART_QTY_INVALID_ERROR }, { status: 400 })
     }
 
-    const catalogPrice = Number(product.price)
-    const { discountedPrice } = await getApplicableDiscount(supabase, product.id, catalogPrice)
-    const finalPrice = Math.round(discountedPrice * 100) / 100
     let productName = product.name
     if (variant?.color) productName += ` - ${variant.color}`
     if (size?.size) productName += ` - Talle ${size.size}`
 
-    items.push({
-      product_id: product.id,
-      product_name: productName,
-      product_price: finalPrice,
+    catalogLines.push({
+      key: `${product.id}-${index}`,
+      productId: product.id,
+      productName,
+      catalogPrice: Number(product.price),
       quantity,
-      variant_id: row.variant_id,
-      variant_color: variant?.color || null,
-      variant_size_id: row.variant_size_id,
-      variant_size: size?.size || null,
+      variantId: row.variant_id,
+      variantColor: variant?.color || null,
+      variantSizeId: row.variant_size_id,
+      variantSize: size?.size || null,
     })
-    subtotal += Math.round(finalPrice * quantity * 100) / 100
   }
-  subtotal = Math.round(subtotal * 100) / 100
+
+  const promos = await fetchActivePromotions(supabase)
+  const priced = expandPricedLines(catalogLines, promos)
+  const items = priced.items
+  const subtotal = priced.subtotal
 
   const shippingCost = computeShippingCost(subtotal, settings)
   let paymentMethod = rawPaymentMethod
