@@ -66,12 +66,17 @@ export function CheckoutForm({ cartItems }: { cartItems: CartItem[] }) {
   const supabase = createClient()
   const promotions = usePromotions()
 
-  const subtotal = cartItems.reduce((sum, item) => {
-    const { finalPrice } = promotions?.getDiscountedPrice(item.products.id, item.products.price) ?? {
-      finalPrice: item.products.price,
-    }
-    return sum + finalPrice * item.quantity
-  }, 0)
+  const quote = promotions?.quoteCart(
+    cartItems.map((item) => ({
+      key: item.id,
+      productId: item.products.id,
+      unitPrice: item.products.price,
+      quantity: item.quantity,
+    }))
+  )
+  const listTotal = cartItems.reduce((sum, item) => sum + item.products.price * item.quantity, 0)
+  const subtotal = quote?.subtotal ?? listTotal
+  const savings = Math.max(0, Math.round((listTotal - subtotal) * 100) / 100)
 
   const shippingCost = computeShippingCost(subtotal, {
     shipping_base_cost: shippingBase,
@@ -322,31 +327,44 @@ export function CheckoutForm({ cartItems }: { cartItems: CartItem[] }) {
           </h2>
           <div className="space-y-3 max-h-60 overflow-y-auto">
             {cartItems.map((item) => {
-              const { finalPrice, label } = promotions?.getDiscountedPrice(item.products.id, item.products.price) ?? {
-                finalPrice: item.products.price,
-                label: null,
-              }
+              const priced = quote?.lines.find((line) => line.key === item.id)
+              const lineTotal = priced?.chargeTotal ?? item.products.price * item.quantity
               return (
                 <div key={item.id} className="flex gap-3">
                   <div className="w-14 h-16 relative bg-surface-container-low overflow-hidden flex-shrink-0">
                     <Image src={item.products.image_url || "/placeholder.svg"} alt={item.products.name} fill className="object-cover" />
+                    {priced?.uiLabel && (
+                      <span className="absolute top-0 left-0 bg-black px-1 py-0.5 font-technical-micro text-[9px] text-white">
+                        {priced.uiLabel}
+                      </span>
+                    )}
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="font-label-caps text-black truncate">{item.products.name}</p>
                     <p className="font-technical-data mt-1">
-                      {item.quantity} × $ {finalPrice.toLocaleString("es-AR")}
-                      {label && <span className="text-atto-secondary"> ({label})</span>}
+                      {item.quantity} × $ {item.products.price.toLocaleString("es-AR")}
+                      {priced?.uiLabel && <span className="text-atto-secondary"> ({priced.uiLabel})</span>}
                     </p>
+                    <p className="font-technical-data font-bold">$ {lineTotal.toLocaleString("es-AR")}</p>
                   </div>
                 </div>
               )
             })}
           </div>
           <div className="border-t border-black pt-4 space-y-2">
+            {quote?.hint && (
+              <p className="font-technical-data text-black normal-case">{quote.hint}</p>
+            )}
             <div className="flex justify-between font-technical-data uppercase">
               <span className="text-atto-secondary">Subtotal</span>
-              <span className="font-bold">$ {subtotal.toLocaleString("es-AR")} ARS</span>
+              <span className="font-bold">$ {listTotal.toLocaleString("es-AR")} ARS</span>
             </div>
+            {savings > 0 && (
+              <div className="flex justify-between font-technical-data uppercase">
+                <span className="text-atto-secondary">{quote?.appliedBundle?.name ?? "Descuento"}</span>
+                <span className="font-bold">− $ {savings.toLocaleString("es-AR")}</span>
+              </div>
+            )}
             <div className="flex justify-between font-technical-data uppercase">
               <span className="text-atto-secondary">{SHIPPING_LABEL}</span>
               <span className="font-bold">

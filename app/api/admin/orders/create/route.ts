@@ -2,7 +2,8 @@ import { createClient } from "@/lib/supabase/server"
 import { NextResponse } from "next/server"
 import { requireAdmin } from "@/lib/auth/admin"
 import { upsertCustomerAccount } from "@/lib/customer-accounts"
-import { getApplicableDiscount } from "@/lib/promotions"
+import { fetchActivePromotions } from "@/lib/promotions"
+import { expandPricedLines, type CatalogOrderLine } from "@/lib/promotions-pricing"
 import { computeShippingCost, getSiteSettings } from "@/lib/site-settings"
 import { sendEmail } from "@/lib/email/client"
 import { orderCreatedEmail } from "@/lib/email/templates/order-created"
@@ -79,20 +80,9 @@ export async function POST(request: Request) {
     console.error("[admin/orders/create] release expired:", err)
   }
 
-  const items: {
-    product_id: string
-    product_name: string
-    product_price: number
-    quantity: number
-    variant_id: string | null
-    variant_color: string | null
-    variant_size_id: string | null
-    variant_size: string | null
-  }[] = []
+  const catalogLines: CatalogOrderLine[] = []
 
-  let subtotal = 0
-
-  for (const line of lineInputs) {
+  for (const [index, line] of lineInputs.entries()) {
     const variantSizeId = String(line?.variantSizeId || "")
     const quantity = Number(line?.quantity)
     if (!variantSizeId || !Number.isInteger(quantity) || quantity < 1) {
@@ -141,26 +131,27 @@ export async function POST(request: Request) {
       )
     }
 
-    const catalogPrice = Number(product.price)
-    const { discountedPrice } = await getApplicableDiscount(supabase, product.id, catalogPrice)
-    const finalPrice = Math.round(discountedPrice * 100) / 100
     let productName = product.name
     if (variant.color) productName += ` - ${variant.color}`
     if (sizeRow.size) productName += ` - Talle ${sizeRow.size}`
 
-    items.push({
-      product_id: product.id,
-      product_name: productName,
-      product_price: finalPrice,
+    catalogLines.push({
+      key: `${product.id}-${index}`,
+      productId: product.id,
+      productName,
+      catalogPrice: Number(product.price),
       quantity,
-      variant_id: variant.id,
-      variant_color: variant.color || null,
-      variant_size_id: sizeRow.id,
-      variant_size: sizeRow.size || null,
+      variantId: variant.id,
+      variantColor: variant.color || null,
+      variantSizeId: sizeRow.id,
+      variantSize: sizeRow.size || null,
     })
-    subtotal += Math.round(finalPrice * quantity * 100) / 100
   }
-  subtotal = Math.round(subtotal * 100) / 100
+
+  const promos = await fetchActivePromotions(supabase)
+  const priced = expandPricedLines(catalogLines, promos)
+  const items = priced.items
+  const subtotal = priced.subtotal
 
   const settings = await getSiteSettings(supabase)
   let shippingCost =

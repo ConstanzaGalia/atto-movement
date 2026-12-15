@@ -75,9 +75,11 @@ export function ProductDetailsWrapper({
   )
   const selectedVariant = variants.find((variant) => variant.id === selectedVariantId)
   const promotions = usePromotions()
-  const { finalPrice, label } = promotions
-    ? promotions.getDiscountedPrice(product.id, product.price)
-    : { finalPrice: product.price, label: null }
+  const offer = promotions
+    ? promotions.getOffer(product.id, product.price)
+    : { finalPrice: product.price, saleLabel: null, bundleLabel: null, bundleHint: null, bundleName: null }
+  const finalPrice = offer.finalPrice
+  const label = offer.saleLabel
   const hasDiscount = finalPrice < product.price
 
   return (
@@ -167,6 +169,16 @@ export function ProductDetailsWrapper({
               )}
               <span className="font-technical-micro text-atto-secondary">IVA INCLUIDO</span>
             </div>
+            {offer.bundleLabel && (
+              <div className="mb-4 flex flex-wrap items-center gap-2">
+                <span className="font-technical-micro bg-black text-white px-2 py-0.5 uppercase">
+                  {offer.bundleLabel}
+                </span>
+                {offer.bundleHint && (
+                  <span className="font-technical-data text-atto-secondary normal-case">{offer.bundleHint}</span>
+                )}
+              </div>
+            )}
 
             {product.description && (
               <p className="text-body-md text-atto-secondary mb-4 leading-relaxed">
