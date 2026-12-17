@@ -6,9 +6,16 @@ import { HeroSection } from "@/components/hero-section"
 import { TrailPhrase } from "@/components/atto/trail-phrase"
 import { productHasPublicStock } from "@/lib/product-setup"
 import { FEATURED_GEAR, FEATURED_GEAR_EMPTY, SITE_TAGLINE, WHATSAPP_URL } from "@/lib/brand"
+import { publishedHeroSlides } from "@/lib/hero-images"
 
 export default async function HomePage() {
   const supabase = await createClient()
+
+  const { data: heroRows } = await supabase
+    .from("hero_images")
+    .select("*")
+    .order("display_order", { ascending: true })
+  const heroSlides = publishedHeroSlides(heroRows)
 
   const { data: products } = await supabase
     .from("products")
@@ -68,7 +75,7 @@ export default async function HomePage() {
 
   return (
     <div className="min-h-screen">
-      <HeroSection />
+      <HeroSection slides={heroSlides} />
 
       <section className="px-atto py-12 lg:py-16 border-b border-surface-container-high">
         <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 items-stretch">
