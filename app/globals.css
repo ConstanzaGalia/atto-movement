@@ -234,3 +234,54 @@
 .animate-marquee {
   animation: marquee 30s linear infinite;
 }
+
+/* Hero wordmark pulse — overlay sized to each PNG crop (mobile ~29% / desktop ~20%). */
+.hero-atto-mark {
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  width: 32%;
+  transform: translate(-50%, -50%);
+}
+
+@media (min-width: 768px) {
+  .hero-atto-mark {
+    width: 22.5%;
+  }
+}
+
+.hero-atto-mark-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+  --hero-atto-scale: 1.02;
+  --hero-atto-glow: 6px;
+  transform-origin: center center;
+  animation: hero-atto-pulse 4.2s ease-in-out infinite;
+}
+
+@media (min-width: 768px) {
+  .hero-atto-mark-img {
+    --hero-atto-scale: 1.03;
+    --hero-atto-glow: 12px;
+  }
+}
+
+@keyframes hero-atto-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    filter: drop-shadow(0 0 0 rgb(255 255 255 / 0));
+  }
+  50% {
+    transform: scale(var(--hero-atto-scale));
+    filter: drop-shadow(0 0 var(--hero-atto-glow) rgb(255 255 255 / 0.55));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-atto-mark-img {
+    animation: none;
+  }
+}
