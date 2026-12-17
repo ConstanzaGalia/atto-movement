@@ -340,7 +340,7 @@ export function PromotionsManager() {
       <AdminPageHeader
         eyebrow="OPS // PROMOS"
         title="Promociones"
-        description="Descuento por prenda, o promo por cantidad: 2x1, 3x2 y porcentaje sobre la más barata."
+        description="Descuento por prenda, o promo por cantidad: 2x1, 3x2 y porcentaje sobre la más barata. Las prendas con descuento de productos específicos no entran en el 2x1/3x2 de toda la web."
         action={
           <Dialog
             open={isDialogOpen}
@@ -487,6 +487,12 @@ export function PromotionsManager() {
                   <Checkbox checked={isActive} onCheckedChange={(checked) => setIsActive(Boolean(checked))} />
                   <Label>Activa</Label>
                 </div>
+                {promoType === "product_specific" && (benefit === "percentage" || benefit === "fixed") ? (
+                  <p className="border border-black bg-surface-container-low px-3 py-2 font-technical-data text-black">
+                    Estas prendas no entran en un 2x1 o 3x2 de toda la web. Pagan solo este descuento.
+                  </p>
+                ) : null}
+
                 {promoType === "product_specific" && (
                   <div>
                     <Label className="mb-2 block">Productos incluidos</Label>

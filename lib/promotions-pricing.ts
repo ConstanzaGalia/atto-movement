@@ -145,10 +145,20 @@ export type ProductOffer = {
   bundleName: string | null
 }
 
+function hasProductUnitPromo(data: ActivePromotionsResponse, productId: string): boolean {
+  return Boolean(data.byProduct?.[productId]?.length)
+}
+
+/** Site-wide 2x1/3x2 never includes SKUs that already have a product-specific unit discount. */
+function bundleApplies(data: ActivePromotionsResponse, promo: BundlePromo, productId: string): boolean {
+  if (promo.product_ids === null) {
+    return !hasProductUnitPromo(data, productId)
+  }
+  return promo.product_ids.includes(productId)
+}
+
 export function bundlesForProduct(data: ActivePromotionsResponse, productId: string): BundlePromo[] {
-  return (data.bundles ?? []).filter(
-    (promo) => promo.product_ids === null || promo.product_ids.includes(productId)
-  )
+  return (data.bundles ?? []).filter((promo) => bundleApplies(data, promo, productId))
 }
 
 export function productOffer(
@@ -185,10 +195,6 @@ export function promotionBannerText(data: ActivePromotionsResponse | null | unde
     push(promo.name.toLowerCase().includes(badge.toLowerCase()) ? promo.name : `${promo.name} (${badge})`)
   }
   return names.length > 0 ? names.join(" · ") : null
-}
-
-function bundleApplies(promo: BundlePromo, productId: string): boolean {
-  return promo.product_ids === null || promo.product_ids.includes(productId)
 }
 
 function sameMoney(a: number, b: number): boolean {
@@ -263,7 +269,7 @@ export function quoteCart(
   let bestUnits: AllocatedUnit[] | null = null
 
   for (const promo of data.bundles ?? []) {
-    const eligible = normalized.filter((line) => line.quantity > 0 && bundleApplies(promo, line.productId))
+    const eligible = normalized.filter((line) => line.quantity > 0 && bundleApplies(data, promo, line.productId))
     const expanded: { key: string; price: number }[] = []
     for (const line of eligible) {
       for (let i = 0; i < line.quantity; i += 1) {
@@ -275,7 +281,7 @@ export function quoteCart(
     let total = 0
     for (const line of normalized) {
       if (line.quantity < 1) continue
-      if (bundleApplies(promo, line.productId)) {
+      if (bundleApplies(data, promo, line.productId)) {
         total += lineCharge(allocated, line.key).charge
       } else {
         total += roundMoney(unitPriceOf(line) * line.quantity)
@@ -292,7 +298,7 @@ export function quoteCart(
   const quoted: QuotedLine[] = normalized.map((line) => {
     const listTotal = roundMoney(line.unitPrice * line.quantity)
     const saleLabel = saleLabelOf(line)
-    if (!bestBundle || !bestUnits || !bundleApplies(bestBundle, line.productId)) {
+    if (!bestBundle || !bestUnits || !bundleApplies(data, bestBundle, line.productId)) {
       const unit = unitPriceOf(line)
       const chargeTotal = roundMoney(unit * line.quantity)
       return {
@@ -333,10 +339,10 @@ export function quoteCart(
   let hint: string | null = null
   if (options?.hints !== false) {
     const hintCandidates = (data.bundles ?? []).filter((promo) =>
-      normalized.some((line) => line.quantity > 0 && bundleApplies(promo, line.productId))
+      normalized.some((line) => line.quantity > 0 && bundleApplies(data, promo, line.productId))
     )
     for (const promo of hintCandidates) {
-      const eligible = normalized.filter((line) => line.quantity > 0 && bundleApplies(promo, line.productId))
+      const eligible = normalized.filter((line) => line.quantity > 0 && bundleApplies(data, promo, line.productId))
       const eligibleQty = eligible.reduce((sum, line) => sum + line.quantity, 0)
       const text = progressHint(promo, eligibleQty)
       if (!text) continue
