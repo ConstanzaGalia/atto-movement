@@ -1,9 +1,54 @@
 import Image from "next/image"
 import Link from "next/link"
 import { ArrowRight } from "lucide-react"
+import { HeroCarousel } from "@/components/hero-carousel"
 import { LOC_META, RELEASE_META, SITE_TAGLINE, SITE_DESCRIPTION } from "@/lib/brand"
+import type { HeroMedia } from "@/lib/hero-images"
 
-export function HeroSection() {
+const heroFrame = "relative w-full overflow-hidden bg-neutral-100 aspect-[3/2] md:aspect-[2/1]"
+
+function HeroStill({
+  alt,
+  src,
+  desktopSrc,
+  mobileSrc,
+}: {
+  alt: string
+  src?: string
+  desktopSrc?: string
+  mobileSrc?: string
+}) {
+  return (
+    <div className={heroFrame}>
+      {src ? (
+        <Image src={src} alt={alt} fill priority className="object-cover" sizes="100vw" />
+      ) : (
+        <>
+          <Image
+            src={desktopSrc || "/hero-atto-desktop.png"}
+            alt={alt}
+            fill
+            priority
+            className="hidden object-cover md:block"
+            sizes="100vw"
+          />
+          <Image
+            src={mobileSrc || "/hero-atto-mobile.png"}
+            alt={alt}
+            fill
+            priority
+            className="object-cover md:hidden"
+            sizes="100vw"
+          />
+        </>
+      )}
+    </div>
+  )
+}
+
+export function HeroSection({ slides }: { slides: HeroMedia[] }) {
+  const onlyImage = slides.length === 1 && slides[0].media_type === "image"
+
   return (
     <section className="relative w-full bg-white border-b border-neutral-200 overflow-hidden">
       <div className="relative z-10 w-full px-atto pt-6 pb-2 flex flex-wrap items-center justify-between gap-4 font-technical-micro text-atto-secondary border-b border-neutral-100">
@@ -20,26 +65,13 @@ export function HeroSection() {
         </div>
       </div>
 
-      <div className="relative w-full overflow-hidden bg-neutral-100">
-        <Image
-          src="/hero-atto-desktop.png"
-          alt="Atto — corredor en movimiento"
-          width={1024}
-          height={533}
-          priority
-          className="hidden md:block w-full h-auto"
-          sizes="100vw"
-        />
-        <Image
-          src="/hero-atto-mobile.png"
-          alt="Atto — corredor en movimiento"
-          width={720}
-          height={533}
-          priority
-          className="block md:hidden w-full h-auto"
-          sizes="100vw"
-        />
-      </div>
+      {slides.length === 0 ? (
+        <HeroStill alt="Atto — corredor en movimiento" />
+      ) : onlyImage ? (
+        <HeroStill src={slides[0].image_url} alt={slides[0].alt_text || "Atto"} />
+      ) : (
+        <HeroCarousel slides={slides} />
+      )}
 
       <div className="relative z-10 w-full px-atto py-10 lg:py-14">
         <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
