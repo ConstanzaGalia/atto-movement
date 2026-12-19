@@ -12,7 +12,7 @@ export type HeroMedia = {
 
 export const HERO_MAX_SLIDES = 8
 export const HERO_VIDEO_MAX_BYTES = 40 * 1024 * 1024
-export const HERO_AUTOPLAY_MS = 5000
+export const HERO_AUTOPLAY_MS = 3000
 
 const SEED_HERO_URLS = new Set([
   "/collage1.jpeg",

@@ -1,10 +1,12 @@
 "use client"
 
-import { useEffect, useRef, useState, type FocusEvent } from "react"
+import { useEffect, useRef, useState, type FocusEvent, type PointerEvent } from "react"
 import Image from "next/image"
 import { ChevronLeft, ChevronRight, Volume2, VolumeX } from "lucide-react"
 import { Carousel, CarouselContent, CarouselItem, type CarouselApi } from "@/components/ui/carousel"
+import { attoHeroNavClass } from "@/components/atto/carousel-nav"
 import { HERO_AUTOPLAY_MS, type HeroMedia } from "@/lib/hero-images"
+import { cn } from "@/lib/utils"
 
 const frameClass = "relative w-full overflow-hidden bg-neutral-100 aspect-[3/2] md:aspect-[2/1]"
 
@@ -79,9 +81,9 @@ function SoundButton({
       onClick={onToggle}
       aria-pressed={soundOn}
       aria-label={soundOn ? "Silenciar video" : "Activar sonido"}
-      className={`absolute z-10 flex h-9 w-9 items-center justify-center bg-black/55 text-white hover:bg-black ${className}`}
+      className={`absolute z-10 flex size-11 items-center justify-center rounded-none border border-white bg-white/90 text-black transition-all duration-200 hover:border-black hover:bg-black hover:text-white ${className}`}
     >
-      {soundOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+      {soundOn ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
     </button>
   )
 }
@@ -139,6 +141,7 @@ function HeroSlideshow({ slides }: { slides: HeroMedia[] }) {
   const videoRefs = useRef(new Map<number, HTMLVideoElement>())
   const hasVideo = slides.some((slide) => slide.media_type === "video")
   const currentIsVideo = slides[current]?.media_type === "video"
+  const progressFrozen = reduced || soundOn
 
   useEffect(() => {
     if (!api) return
@@ -170,6 +173,9 @@ function HeroSlideshow({ slides }: { slides: HeroMedia[] }) {
   }, [current, reduced])
 
   const snapLock = useRef(false)
+  const remainingRef = useRef(HERO_AUTOPLAY_MS)
+  const startedAtRef = useRef<number | null>(null)
+  const currentRef = useRef(current)
 
   const go = (direction: 1 | -1) => {
     if (!api || snapLock.current) return
@@ -187,10 +193,35 @@ function HeroSlideshow({ slides }: { slides: HeroMedia[] }) {
   }
 
   useEffect(() => {
+    if (currentRef.current !== current) {
+      currentRef.current = current
+      remainingRef.current = HERO_AUTOPLAY_MS
+    }
+    if (soundOn) remainingRef.current = HERO_AUTOPLAY_MS
     if (!api || slides.length < 2 || reduced || paused || soundOn) return
-    const timer = window.setTimeout(() => go(1), HERO_AUTOPLAY_MS)
-    return () => window.clearTimeout(timer)
+
+    startedAtRef.current = Date.now()
+    const timer = window.setTimeout(() => {
+      remainingRef.current = HERO_AUTOPLAY_MS
+      go(1)
+    }, remainingRef.current)
+
+    return () => {
+      window.clearTimeout(timer)
+      if (startedAtRef.current == null) return
+      remainingRef.current = Math.max(0, remainingRef.current - (Date.now() - startedAtRef.current))
+      startedAtRef.current = null
+    }
   }, [api, current, paused, reduced, slides.length, soundOn])
+
+  const pauseForMouse = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === "mouse") setPaused(true)
+  }
+
+  const pauseForKeyboard = (event: FocusEvent<HTMLDivElement>) => {
+    const target = event.target
+    if (target instanceof HTMLElement && target.matches(":focus-visible")) setPaused(true)
+  }
 
   const releaseFocus = (event: FocusEvent<HTMLDivElement>) => {
     if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setPaused(false)
@@ -202,9 +233,10 @@ function HeroSlideshow({ slides }: { slides: HeroMedia[] }) {
       opts={{ loop: !hasVideo, align: "start" }}
       aria-label="Fotos y video del inicio"
       className="w-full"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-      onFocusCapture={() => setPaused(true)}
+      style={{ ["--hero-autoplay" as string]: `${HERO_AUTOPLAY_MS}ms` }}
+      onPointerEnter={pauseForMouse}
+      onPointerLeave={() => setPaused(false)}
+      onFocusCapture={pauseForKeyboard}
       onBlurCapture={releaseFocus}
     >
       <CarouselContent className="ml-0">
@@ -236,7 +268,11 @@ function HeroSlideshow({ slides }: { slides: HeroMedia[] }) {
                   fill
                   priority={index === 0}
                   sizes="100vw"
-                  className="object-cover"
+                  className={cn(
+                    "object-cover",
+                    index === current && !reduced && "atto-kenburns",
+                    index === current && paused && "atto-anim-paused"
+                  )}
                 />
               )}
             </div>
@@ -244,21 +280,11 @@ function HeroSlideshow({ slides }: { slides: HeroMedia[] }) {
         ))}
       </CarouselContent>
 
-      <button
-        type="button"
-        onClick={() => go(-1)}
-        aria-label="Anterior"
-        className="absolute left-3 top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center bg-black/55 text-white hover:bg-black"
-      >
-        <ChevronLeft className="h-4 w-4" />
+      <button type="button" onClick={() => go(-1)} aria-label="Anterior" className={attoHeroNavClass("prev")}>
+        <ChevronLeft className="h-5 w-5" />
       </button>
-      <button
-        type="button"
-        onClick={() => go(1)}
-        aria-label="Siguiente"
-        className="absolute right-3 top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center bg-black/55 text-white hover:bg-black"
-      >
-        <ChevronRight className="h-4 w-4" />
+      <button type="button" onClick={() => go(1)} aria-label="Siguiente" className={attoHeroNavClass("next")}>
+        <ChevronRight className="h-5 w-5" />
       </button>
 
       <div className="absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 gap-2">
@@ -269,8 +295,18 @@ function HeroSlideshow({ slides }: { slides: HeroMedia[] }) {
             aria-label={`Ir a ${slide.media_type === "video" ? "video" : `foto ${index + 1}`}`}
             aria-current={index === current}
             onClick={() => api?.scrollTo(index)}
-            className={`h-1.5 w-6 ${index === current ? "bg-white" : "bg-white/50"}`}
-          />
+            className="relative h-1.5 w-8 overflow-hidden bg-white/40"
+          >
+            {index === current && (
+              <span
+                className={cn(
+                  "absolute inset-0 origin-left bg-white",
+                  progressFrozen ? "scale-x-100" : "atto-hero-progress"
+                )}
+                style={progressFrozen ? undefined : { animationPlayState: paused ? "paused" : "running" }}
+              />
+            )}
+          </button>
         ))}
       </div>
 
