@@ -3,6 +3,7 @@
 import React, { useEffect, useCallback } from "react"
 import Image from "next/image"
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious, type CarouselApi } from "@/components/ui/carousel"
+import { attoProductNavClass } from "@/components/atto/carousel-nav"
 import { ProductImageLightbox } from "@/components/product-image-lightbox"
 import { ZoomIn } from "lucide-react"
 
@@ -186,8 +187,8 @@ export function ProductImageCarousel({
               )
             })}
           </CarouselContent>
-          <CarouselPrevious className="left-2 md:left-4" />
-          <CarouselNext className="right-2 md:right-4" />
+          <CarouselPrevious className={attoProductNavClass("prev")} />
+          <CarouselNext className={attoProductNavClass("next")} />
         </Carousel>
       </div>
       {lightboxImage && (

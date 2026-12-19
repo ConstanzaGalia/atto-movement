@@ -3,6 +3,7 @@ import Link from "next/link"
 import { ArrowRight, CreditCard, MessageCircle, Truck } from "lucide-react"
 import { ProductCard } from "@/components/product-card"
 import { HeroSection } from "@/components/hero-section"
+import { Reveal } from "@/components/atto/reveal"
 import { TrailPhrase } from "@/components/atto/trail-phrase"
 import { productHasPublicStock } from "@/lib/product-setup"
 import { FEATURED_GEAR, FEATURED_GEAR_EMPTY, SITE_TAGLINE, WHATSAPP_URL } from "@/lib/brand"
@@ -79,7 +80,7 @@ export default async function HomePage() {
 
       <section className="px-atto py-12 lg:py-16 border-b border-surface-container-high">
         <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 items-stretch">
-          <div className="lg:col-span-5 space-y-2">
+          <Reveal className="lg:col-span-5 space-y-2">
             <p className="font-technical-micro text-atto-secondary mb-4">CATEGORÍAS DE LÍNEA</p>
             {(categories && categories.length > 0
               ? categories
@@ -94,12 +95,12 @@ export default async function HomePage() {
                   {cat.name} /
                 </span>
                 <span className="w-9 h-9 border border-black flex items-center justify-center group-hover:bg-black group-hover:text-white transition-colors">
-                  <ArrowRight className="h-4 w-4" />
+                  <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
                 </span>
               </Link>
             ))}
-          </div>
-          <div className="lg:col-span-7 flex flex-col gap-6 min-h-0">
+          </Reveal>
+          <Reveal delay={80} className="lg:col-span-7 flex flex-col gap-6 min-h-0">
             <div className="bg-surface-container-low p-8 lg:p-12 flex flex-col justify-end min-h-[280px]">
               <p className="font-technical-micro text-atto-secondary mb-3">MANIFESTO // FIELD NOTE</p>
               <h2 className="font-display text-2xl sm:text-3xl font-extrabold uppercase tracking-tight leading-tight">
@@ -107,13 +108,13 @@ export default async function HomePage() {
               </h2>
             </div>
             <TrailPhrase />
-          </div>
+          </Reveal>
         </div>
       </section>
 
       <section id="lookbook" className="px-atto py-12 lg:py-16 scroll-mt-28">
         <div className="max-w-7xl mx-auto">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10 border-b border-black pb-6">
+          <Reveal className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10 border-b border-black pb-6">
             <div>
               <p className="font-technical-data text-atto-secondary uppercase mb-2">
                 BESTSELLERS // SERIE PRIMAVERA-VERANO
@@ -122,42 +123,45 @@ export default async function HomePage() {
             </div>
             <Link
               href="/tienda"
-              className="inline-flex items-center gap-2 font-label-caps border border-black px-4 py-2 hover:bg-black hover:text-white transition-colors"
+              className="group inline-flex items-center gap-2 font-label-caps border border-black px-4 py-2 hover:bg-black hover:text-white transition-colors"
             >
               VER TODOS
-              <ArrowRight className="h-3.5 w-3.5" />
+              <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
             </Link>
-          </div>
+          </Reveal>
 
           {productsWithStock.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-              {productsWithStock.map((product) => (
-                <ProductCard
-                  key={product.id}
-                  product={product}
-                  variantSizes={variantSizesMap[product.id] || []}
-                  variantIds={variantMap[product.id] || []}
-                />
+              {productsWithStock.map((product, index) => (
+                <Reveal key={product.id} delay={index * 70}>
+                  <ProductCard
+                    product={product}
+                    variantSizes={variantSizesMap[product.id] || []}
+                    variantIds={variantMap[product.id] || []}
+                  />
+                </Reveal>
               ))}
             </div>
           ) : (
-            <div className="text-center py-16 border border-surface-container-high bg-surface-container-lowest">
-              <p className="font-technical-data text-atto-secondary mb-6 uppercase">
-                {FEATURED_GEAR_EMPTY}
-              </p>
-              <Link
-                href="/tienda"
-                className="inline-flex bg-black text-white font-label-caps px-6 py-3 hover:bg-neutral-800"
-              >
-                VER COLECCIÓN
-              </Link>
-            </div>
+            <Reveal>
+              <div className="text-center py-16 border border-surface-container-high bg-surface-container-lowest">
+                <p className="font-technical-data text-atto-secondary mb-6 uppercase">
+                  {FEATURED_GEAR_EMPTY}
+                </p>
+                <Link
+                  href="/tienda"
+                  className="inline-flex bg-black text-white font-label-caps px-6 py-3 hover:bg-neutral-800"
+                >
+                  VER COLECCIÓN
+                </Link>
+              </div>
+            </Reveal>
           )}
         </div>
       </section>
 
       <section className="px-atto py-12 lg:py-16 bg-surface-container-low border-t border-surface-container-high">
-        <div className="max-w-7xl mx-auto flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        <Reveal className="max-w-7xl mx-auto flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="max-w-2xl">
             <p className="font-technical-micro text-atto-secondary mb-2">FIT LAB // SIZE MATRIX</p>
             <h2 className="font-headline-md uppercase text-black mb-2">¿Cuál es tu talle Atto?</h2>
@@ -168,22 +172,22 @@ export default async function HomePage() {
           </div>
           <Link
             href="/guia-de-talles"
-            className="inline-flex items-center gap-2 bg-black text-white font-label-caps px-6 py-3 hover:bg-neutral-800 shrink-0"
+            className="group inline-flex items-center gap-2 bg-black text-white font-label-caps px-6 py-3 hover:bg-neutral-800 shrink-0"
           >
             VER GUÍA DE TALLES
-            <ArrowRight className="h-3.5 w-3.5" />
+            <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
           </Link>
-        </div>
+        </Reveal>
       </section>
 
       <section className="px-atto py-16 lg:py-24 bg-white border-y border-surface-container-high">
         <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-          <div className="lg:col-span-7">
+          <Reveal className="lg:col-span-7">
             <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl font-extrabold uppercase tracking-tighter leading-[1.05] text-black">
               Nacidos en Tucumán para conquistar cada sendero, cumbre y calle.
             </h2>
-          </div>
-          <div className="lg:col-span-5 space-y-4">
+          </Reveal>
+          <Reveal delay={80} className="lg:col-span-5 space-y-4">
             <p className="font-technical-micro text-atto-secondary">ORIGEN // ATTO LABS</p>
             <p className="text-body-lg text-atto-secondary leading-relaxed">
               {SITE_TAGLINE} Desarrollamos indumentaria técnica testeada en las Yungas tucumanas:
@@ -191,12 +195,12 @@ export default async function HomePage() {
             </p>
             <Link
               href="/sobre-mi"
-              className="inline-flex items-center gap-2 font-label-caps border-b border-black pb-0.5"
+              className="group inline-flex items-center gap-2 font-label-caps border-b border-black pb-0.5"
             >
               CONOCER MÁS
-              <ArrowRight className="h-3.5 w-3.5" />
+              <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
             </Link>
-          </div>
+          </Reveal>
         </div>
       </section>
 
@@ -207,30 +211,31 @@ export default async function HomePage() {
               { icon: Truck, title: "DESPACHO A TODO EL PAÍS", desc: "Express 24–48h a cumbre" },
               { icon: CreditCard, title: "PAGO POR TRANSFERENCIA", desc: "Datos bancarios y comprobante por WhatsApp" },
               { icon: MessageCircle, title: "CANAL WHATSAPP DIRECTO", desc: "Coordinación real" },
-            ].map(({ icon: Icon, title, desc }) => (
-              <div
-                key={title}
-                className="border border-surface-container-high bg-surface-container-lowest p-6 flex gap-4"
-              >
-                <Icon className="h-6 w-6 shrink-0" />
-                <div>
-                  <p className="font-label-caps text-black mb-1">{title}</p>
-                  <p className="font-technical-micro text-atto-secondary">{desc}</p>
+            ].map(({ icon: Icon, title, desc }, index) => (
+              <Reveal key={title} delay={index * 80}>
+                <div className="border border-surface-container-high bg-surface-container-lowest p-6 flex gap-4">
+                  <Icon className="h-6 w-6 shrink-0" />
+                  <div>
+                    <p className="font-label-caps text-black mb-1">{title}</p>
+                    <p className="font-technical-micro text-atto-secondary">{desc}</p>
+                  </div>
                 </div>
-              </div>
+              </Reveal>
             ))}
           </div>
-          <div className="text-center">
-            <a
-              href={WHATSAPP_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-2 bg-black text-white font-label-caps px-8 py-4 hover:bg-neutral-800 transition-colors"
-            >
-              <MessageCircle className="h-4 w-4" />
-              COMUNICATE POR WHATSAPP
-            </a>
-          </div>
+          <Reveal>
+            <div className="text-center">
+              <a
+                href={WHATSAPP_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-2 bg-black text-white font-label-caps px-8 py-4 hover:bg-neutral-800 transition-colors"
+              >
+                <MessageCircle className="h-4 w-4" />
+                COMUNICATE POR WHATSAPP
+              </a>
+            </div>
+          </Reveal>
         </div>
       </section>
     </div>
