@@ -1,48 +1,29 @@
-import Image from "next/image"
 import Link from "next/link"
 import { ArrowRight } from "lucide-react"
 import { HeroCarousel } from "@/components/hero-carousel"
+import { HeroPicture } from "@/components/atto/hero-picture"
 import { Reveal } from "@/components/atto/reveal"
 import { LOC_META, RELEASE_META, SITE_TAGLINE, SITE_DESCRIPTION } from "@/lib/brand"
-import type { HeroMedia } from "@/lib/hero-images"
-
-const heroFrame = "relative w-full overflow-hidden bg-neutral-100 aspect-[3/2] md:aspect-[2/1]"
+import { HERO_FRAME_CLASS, heroSlideSources, type HeroMedia } from "@/lib/hero-images"
 
 function HeroStill({
   alt,
-  src,
   desktopSrc,
   mobileSrc,
 }: {
   alt: string
-  src?: string
-  desktopSrc?: string
-  mobileSrc?: string
+  desktopSrc: string
+  mobileSrc: string
 }) {
   return (
-    <div className={heroFrame}>
-      {src ? (
-        <Image src={src} alt={alt} fill priority className="object-cover atto-kenburns-still" sizes="100vw" />
-      ) : (
-        <>
-          <Image
-            src={desktopSrc || "/hero-atto-desktop.png"}
-            alt={alt}
-            fill
-            priority
-            className="hidden object-cover atto-kenburns-still md:block"
-            sizes="100vw"
-          />
-          <Image
-            src={mobileSrc || "/hero-atto-mobile.png"}
-            alt={alt}
-            fill
-            priority
-            className="object-cover atto-kenburns-still md:hidden"
-            sizes="100vw"
-          />
-        </>
-      )}
+    <div className={HERO_FRAME_CLASS}>
+      <HeroPicture
+        desktopSrc={desktopSrc}
+        mobileSrc={mobileSrc}
+        alt={alt}
+        priority
+        className="atto-kenburns-still"
+      />
     </div>
   )
 }
@@ -67,9 +48,17 @@ export function HeroSection({ slides }: { slides: HeroMedia[] }) {
       </div>
 
       {slides.length === 0 ? (
-        <HeroStill alt="Atto — corredor en movimiento" />
+        <HeroStill
+          alt="Atto — corredor en movimiento"
+          desktopSrc="/hero-atto-desktop.png"
+          mobileSrc="/hero-atto-mobile.png"
+        />
       ) : onlyImage ? (
-        <HeroStill src={slides[0].image_url} alt={slides[0].alt_text || "Atto"} />
+        <HeroStill
+          alt={slides[0].alt_text || "Atto"}
+          desktopSrc={heroSlideSources(slides[0]).desktop}
+          mobileSrc={heroSlideSources(slides[0]).mobile}
+        />
       ) : (
         <HeroCarousel slides={slides} />
       )}

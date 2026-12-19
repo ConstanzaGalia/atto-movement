@@ -1,11 +1,14 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import {
+  applyHeroMobileMap,
   editableHeroSlides,
+  heroSlideSources,
   heroStoragePath,
   heroVideoContentType,
   isSeedHeroUrl,
   nextHeroSlotIndex,
+  parseHeroMobileMap,
   publishedHeroSlides,
 } from "./hero-images.ts"
 
@@ -30,6 +33,58 @@ test("las semillas del collage y del banner no se publican", () => {
   assert.equal(slides.length, 1)
   assert.equal(slides[0].alt_text, "Correr")
   assert.equal(slides[0].media_type, "image")
+  assert.equal(slides[0].mobile_image_url, null)
+})
+
+test("la foto vertical del celular se conserva y cae a la horizontal si falta", () => {
+  const slides = publishedHeroSlides([
+    {
+      slot_index: 1,
+      image_url: "https://cdn.example.com/desk.jpg",
+      mobile_image_url: "https://cdn.example.com/phone.jpg",
+      display_order: 1,
+      media_type: "image",
+    },
+  ])
+  assert.equal(slides[0].mobile_image_url, "https://cdn.example.com/phone.jpg")
+  assert.deepEqual(heroSlideSources(slides[0]), {
+    desktop: "https://cdn.example.com/desk.jpg",
+    mobile: "https://cdn.example.com/phone.jpg",
+  })
+  assert.equal(
+    heroSlideSources({ image_url: "https://cdn.example.com/desk.jpg", mobile_image_url: null }).mobile,
+    "https://cdn.example.com/desk.jpg"
+  )
+})
+
+test("el mapa de verticales se aplica por id o por slot", () => {
+  const map = parseHeroMobileMap('{"slide-1":"https://cdn.example.com/m1.jpg","4":"https://cdn.example.com/m4.jpg"}')
+  const slides = applyHeroMobileMap(
+    [
+      {
+        id: "slide-1",
+        slot_index: 1,
+        image_url: "https://cdn.example.com/d1.jpg",
+        mobile_image_url: null,
+        alt_text: null,
+        visible_on_mobile: true,
+        display_order: 1,
+        media_type: "image",
+      },
+      {
+        slot_index: 4,
+        image_url: "https://cdn.example.com/d4.jpg",
+        mobile_image_url: null,
+        alt_text: null,
+        visible_on_mobile: true,
+        display_order: 2,
+        media_type: "image",
+      },
+    ],
+    map
+  )
+  assert.equal(slides[0].mobile_image_url, "https://cdn.example.com/m1.jpg")
+  assert.equal(slides[1].mobile_image_url, "https://cdn.example.com/m4.jpg")
 })
 
 test("ordena, deja un solo video y corta en 8", () => {

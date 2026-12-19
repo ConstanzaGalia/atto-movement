@@ -7,16 +7,24 @@ import { Reveal } from "@/components/atto/reveal"
 import { TrailPhrase } from "@/components/atto/trail-phrase"
 import { productHasPublicStock } from "@/lib/product-setup"
 import { FEATURED_GEAR, FEATURED_GEAR_EMPTY, SITE_TAGLINE, WHATSAPP_URL } from "@/lib/brand"
-import { publishedHeroSlides } from "@/lib/hero-images"
+import {
+  applyHeroMobileMap,
+  HERO_MOBILE_SETTING_KEY,
+  parseHeroMobileMap,
+  publishedHeroSlides,
+} from "@/lib/hero-images"
 
 export default async function HomePage() {
   const supabase = await createClient()
 
-  const { data: heroRows } = await supabase
-    .from("hero_images")
-    .select("*")
-    .order("display_order", { ascending: true })
-  const heroSlides = publishedHeroSlides(heroRows)
+  const [{ data: heroRows }, { data: mobileSetting }] = await Promise.all([
+    supabase.from("hero_images").select("*").order("display_order", { ascending: true }),
+    supabase.from("site_settings").select("value").eq("key", HERO_MOBILE_SETTING_KEY).maybeSingle(),
+  ])
+  const heroSlides = applyHeroMobileMap(
+    publishedHeroSlides(heroRows),
+    parseHeroMobileMap(mobileSetting?.value)
+  )
 
   const { data: products } = await supabase
     .from("products")

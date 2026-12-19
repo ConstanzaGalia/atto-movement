@@ -1,14 +1,12 @@
 "use client"
 
 import { useEffect, useRef, useState, type FocusEvent, type PointerEvent } from "react"
-import Image from "next/image"
 import { ChevronLeft, ChevronRight, Volume2, VolumeX } from "lucide-react"
 import { Carousel, CarouselContent, CarouselItem, type CarouselApi } from "@/components/ui/carousel"
 import { attoHeroNavClass } from "@/components/atto/carousel-nav"
-import { HERO_AUTOPLAY_MS, type HeroMedia } from "@/lib/hero-images"
+import { HeroPicture } from "@/components/atto/hero-picture"
+import { HERO_AUTOPLAY_MS, HERO_FRAME_CLASS, heroSlideSources, type HeroMedia } from "@/lib/hero-images"
 import { cn } from "@/lib/utils"
-
-const frameClass = "relative w-full overflow-hidden bg-neutral-100 aspect-[3/2] md:aspect-[2/1]"
 
 function useReducedMotion() {
   const [reduced, setReduced] = useState(false)
@@ -105,7 +103,7 @@ function HeroSingleVideo({ slide }: { slide: HeroMedia }) {
   }, [reduced, soundOn])
 
   return (
-    <div className={frameClass} aria-label="Video del inicio">
+    <div className={HERO_FRAME_CLASS} aria-label="Video del inicio">
       <HeroVideo
         slide={slide}
         index={0}
@@ -242,7 +240,7 @@ function HeroSlideshow({ slides }: { slides: HeroMedia[] }) {
       <CarouselContent className="ml-0">
         {slides.map((slide, index) => (
           <CarouselItem key={slide.id ?? `${slide.slot_index}-${slide.image_url}`} className="pl-0">
-            <div className={frameClass}>
+            <div className={HERO_FRAME_CLASS}>
               {slide.media_type === "video" ? (
                 <HeroVideo
                   slide={slide}
@@ -262,14 +260,12 @@ function HeroSlideshow({ slides }: { slides: HeroMedia[] }) {
                   }}
                 />
               ) : (
-                <Image
-                  src={slide.image_url}
+                <HeroPicture
+                  desktopSrc={heroSlideSources(slide).desktop}
+                  mobileSrc={heroSlideSources(slide).mobile}
                   alt={slideLabel(slide, index)}
-                  fill
                   priority={index === 0}
-                  sizes="100vw"
                   className={cn(
-                    "object-cover",
                     index === current && !reduced && "atto-kenburns",
                     index === current && paused && "atto-anim-paused"
                   )}
