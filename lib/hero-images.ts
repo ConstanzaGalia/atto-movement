@@ -4,15 +4,48 @@ export type HeroMedia = {
   id?: string
   slot_index: number
   image_url: string
+  mobile_image_url: string | null
   alt_text: string | null
   visible_on_mobile: boolean
   display_order: number
   media_type: HeroMediaType
 }
 
+export const HERO_FRAME_CLASS =
+  "relative w-full overflow-hidden bg-neutral-100 aspect-[3/4] md:aspect-[2/1]"
+
 export const HERO_MAX_SLIDES = 8
 export const HERO_VIDEO_MAX_BYTES = 40 * 1024 * 1024
 export const HERO_AUTOPLAY_MS = 3000
+export const HERO_MOBILE_SETTING_KEY = "hero_mobile_images"
+
+export function parseHeroMobileMap(raw: unknown): Record<string, string> {
+  let value = raw
+  if (typeof value === "string") {
+    try {
+      value = JSON.parse(value)
+    } catch {
+      return {}
+    }
+  }
+  if (!value || typeof value !== "object") return {}
+  const map: Record<string, string> = {}
+  for (const [key, url] of Object.entries(value as Record<string, unknown>)) {
+    if (typeof url === "string" && url.length > 0) map[key] = url
+  }
+  return map
+}
+
+export function applyHeroMobileMap(slides: HeroMedia[], map: Record<string, string>): HeroMedia[] {
+  return slides.map((slide) => ({
+    ...slide,
+    mobile_image_url:
+      slide.mobile_image_url ||
+      (slide.id ? map[slide.id] : undefined) ||
+      map[String(slide.slot_index)] ||
+      null,
+  }))
+}
 
 const SEED_HERO_URLS = new Set([
   "/collage1.jpeg",
@@ -74,10 +107,21 @@ function asHeroMedia(row: unknown): HeroMedia | null {
     id: typeof record.id === "string" ? record.id : undefined,
     slot_index: slotIndex,
     image_url: record.image_url,
+    mobile_image_url:
+      typeof record.mobile_image_url === "string" && record.mobile_image_url.length > 0
+        ? record.mobile_image_url
+        : null,
     alt_text: typeof record.alt_text === "string" ? record.alt_text : null,
     visible_on_mobile: record.visible_on_mobile !== false,
     display_order: displayOrder,
     media_type: record.media_type === "video" ? "video" : "image",
+  }
+}
+
+export function heroSlideSources(slide: Pick<HeroMedia, "image_url" | "mobile_image_url">) {
+  return {
+    desktop: slide.image_url,
+    mobile: slide.mobile_image_url || slide.image_url,
   }
 }
 
