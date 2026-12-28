@@ -76,3 +76,90 @@ export async function reverseAccountOrderPayment(supabase: AdminClient, orderId:
 
   return { ok: true as const }
 }
+
+/** Suma saldo a cobrar por un cambio de prenda. */
+export async function recordAccountCharge(
+  supabase: AdminClient,
+  input: {
+    customerAccountId: string
+    amount: number
+    notes?: string | null
+    orderId?: string | null
+    createdBy?: string | null
+  }
+) {
+  const amount = roundMoney(input.amount)
+  if (amount <= 0) return { ok: true as const, balance: null }
+
+  const { data: credit, error: fetchError } = await supabase
+    .from("credit_accounts")
+    .select("id, balance, enabled")
+    .eq("customer_account_id", input.customerAccountId)
+    .maybeSingle()
+
+  if (fetchError) return { ok: false as const, error: fetchError.message }
+  if (!credit) return { ok: false as const, error: "Cuenta corriente no encontrada" }
+  if (!credit.enabled) return { ok: false as const, error: "Cuenta corriente no habilitada" }
+
+  const newBalance = roundMoney(Number(credit.balance) + amount)
+  const { error: insertError } = await supabase.from("credit_movements").insert({
+    credit_account_id: credit.id,
+    type: "charge",
+    amount,
+    order_id: input.orderId || null,
+    notes: input.notes || "Cargo por cambio de prenda",
+    created_by: input.createdBy || null,
+  })
+  if (insertError) return { ok: false as const, error: insertError.message }
+
+  const { error: updateError } = await supabase
+    .from("credit_accounts")
+    .update({ balance: newBalance, updated_at: new Date().toISOString() })
+    .eq("id", credit.id)
+  if (updateError) return { ok: false as const, error: updateError.message }
+
+  return { ok: true as const, balance: newBalance }
+}
+
+/** Baja el saldo (puede quedar a favor) por un cambio más barato. */
+export async function recordAccountAdjustment(
+  supabase: AdminClient,
+  input: {
+    customerAccountId: string
+    amount: number
+    notes?: string | null
+    orderId?: string | null
+    createdBy?: string | null
+  }
+) {
+  const amount = roundMoney(input.amount)
+  if (amount <= 0) return { ok: true as const, balance: null }
+
+  const { data: credit, error: fetchError } = await supabase
+    .from("credit_accounts")
+    .select("id, balance")
+    .eq("customer_account_id", input.customerAccountId)
+    .maybeSingle()
+
+  if (fetchError) return { ok: false as const, error: fetchError.message }
+  if (!credit) return { ok: false as const, error: "Cuenta corriente no encontrada" }
+
+  const newBalance = roundMoney(Number(credit.balance) - amount)
+  const { error: insertError } = await supabase.from("credit_movements").insert({
+    credit_account_id: credit.id,
+    type: "adjustment",
+    amount,
+    order_id: input.orderId || null,
+    notes: input.notes || "Ajuste por cambio de prenda",
+    created_by: input.createdBy || null,
+  })
+  if (insertError) return { ok: false as const, error: insertError.message }
+
+  const { error: updateError } = await supabase
+    .from("credit_accounts")
+    .update({ balance: newBalance, updated_at: new Date().toISOString() })
+    .eq("id", credit.id)
+  if (updateError) return { ok: false as const, error: updateError.message }
+
+  return { ok: true as const, balance: newBalance }
+}

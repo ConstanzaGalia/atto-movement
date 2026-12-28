@@ -366,6 +366,7 @@ INSERT INTO credit_accounts (customer_account_id, credit_limit, balance, enabled
 SELECT id, 150000, 42000, true FROM customer_accounts WHERE email = 'sofia.pack@example.com';
 
 -- Pedidos demo (varios estados de cobro / logística)
+DELETE FROM order_exchanges;
 DELETE FROM order_items;
 DELETE FROM orders;
 

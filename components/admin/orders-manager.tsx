@@ -15,6 +15,7 @@ import {
   AdminStatusBadge,
 } from "@/components/admin/ui"
 import { AdminCreateOrderDialog } from "@/components/admin/admin-create-order-dialog"
+import { ExchangeGarmentDialog, type ExchangeSourceItem } from "@/components/admin/exchange-garment-dialog"
 import {
   isSettlementMethod,
   orderPaymentLabel,
@@ -22,6 +23,11 @@ import {
   PAYMENT_STATUS_LABELS,
   type SettlementMethod,
 } from "@/lib/payments"
+import {
+  EXCHANGE_METHOD_LABELS,
+  remainingQuantity,
+  type ExchangeSettlementMethod,
+} from "@/lib/exchanges"
 
 type Order = {
   id: string
@@ -47,12 +53,33 @@ type Order = {
 }
 
 type OrderItem = {
+  id: string
   product_name: string
   product_price: number
   quantity: number
+  quantity_exchanged?: number | null
+  source_exchange_id?: string | null
   subtotal: number
   variant_color: string | null
   variant_size: string | null
+}
+
+type OrderExchange = {
+  id: string
+  quantity: number
+  from_product_name: string
+  from_variant_color: string | null
+  from_variant_size: string | null
+  from_unit_price: number
+  to_product_name: string
+  to_variant_color: string | null
+  to_variant_size: string | null
+  credit_amount: number
+  charge_amount: number
+  delta: number
+  settlement_method: ExchangeSettlementMethod
+  settlement_status: string
+  created_at: string
 }
 
 const PAYMENT_LABELS = PAYMENT_STATUS_LABELS
@@ -86,6 +113,11 @@ export function OrdersManager() {
   const [carrier, setCarrier] = useState("")
   const [tracking, setTracking] = useState("")
   const [isCreateOpen, setIsCreateOpen] = useState(false)
+  const [exchanges, setExchanges] = useState<OrderExchange[]>([])
+  const [pendingByOrder, setPendingByOrder] = useState<Record<string, number>>({})
+  const [exchangeItem, setExchangeItem] = useState<ExchangeSourceItem | null>(null)
+  const [settleMethod, setSettleMethod] = useState<ExchangeSettlementMethod>("cash")
+  const [settleGiftCode, setSettleGiftCode] = useState("")
 
   const supabase = createClient()
 
@@ -117,6 +149,25 @@ export function OrdersManager() {
       )
     }
     setOrders(rows)
+    if (rows.length) {
+      const { data: pendingRows, error: pendingError } = await supabase
+        .from("order_exchanges")
+        .select("order_id, delta, settlement_status")
+        .in(
+          "order_id",
+          rows.map((o) => o.id)
+        )
+        .in("settlement_status", ["pending_collect", "pending_refund"])
+      const pending: Record<string, number> = {}
+      if (!pendingError) {
+        for (const row of pendingRows || []) {
+          pending[row.order_id] = (pending[row.order_id] || 0) + Number(row.delta)
+        }
+      }
+      setPendingByOrder(pending)
+    } else {
+      setPendingByOrder({})
+    }
     setIsLoading(false)
   }
 
@@ -131,8 +182,12 @@ export function OrdersManager() {
     setInternalNotes(order.internal_notes || "")
     setCarrier(order.shipping_carrier || "")
     setTracking(order.tracking_number || "")
-    const { data } = await supabase.from("order_items").select("*").eq("order_id", order.id)
+    const [{ data }, exchangeResult] = await Promise.all([
+      supabase.from("order_items").select("*").eq("order_id", order.id).order("created_at"),
+      supabase.from("order_exchanges").select("*").eq("order_id", order.id).order("created_at"),
+    ])
     if (data) setOrderItems(data)
+    setExchanges(exchangeResult.error ? [] : (exchangeResult.data as OrderExchange[]) || [])
     setIsDialogOpen(true)
   }
 
@@ -218,6 +273,39 @@ export function OrdersManager() {
     await fetchOrders()
   }
 
+  const refreshSelectedOrder = async (order: Order) => {
+    const [{ data }, exchangeResult] = await Promise.all([
+      supabase.from("order_items").select("*").eq("order_id", order.id).order("created_at"),
+      supabase.from("order_exchanges").select("*").eq("order_id", order.id).order("created_at"),
+    ])
+    if (data) setOrderItems(data)
+    setExchanges(exchangeResult.error ? [] : (exchangeResult.data as OrderExchange[]) || [])
+    await fetchOrders()
+  }
+
+  const settleExchange = async (exchangeId: string) => {
+    if (settleMethod === "gift_card" && !settleGiftCode.trim()) {
+      alert("Ingresá el código de la gift card")
+      return
+    }
+    const res = await fetch("/api/admin/orders/exchange/settle", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        exchangeId,
+        settlementMethod: settleMethod,
+        giftCardCode: settleGiftCode,
+      }),
+    })
+    const data = await res.json()
+    if (!res.ok) {
+      alert(data.error || "No se pudo cerrar el cambio")
+      return
+    }
+    setSettleGiftCode("")
+    if (selectedOrder) await refreshSelectedOrder(selectedOrder)
+  }
+
   return (
     <div className="space-y-6">
       <AdminPageHeader
@@ -239,6 +327,18 @@ export function OrdersManager() {
         open={isCreateOpen}
         onOpenChange={setIsCreateOpen}
         onCreated={fetchOrders}
+      />
+      <ExchangeGarmentDialog
+        open={Boolean(exchangeItem)}
+        onOpenChange={(next) => {
+          if (!next) setExchangeItem(null)
+        }}
+        orderId={selectedOrder?.id || ""}
+        item={exchangeItem}
+        onDone={() => {
+          setExchangeItem(null)
+          if (selectedOrder) refreshSelectedOrder(selectedOrder)
+        }}
       />
 
       <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3">
@@ -323,6 +423,16 @@ export function OrdersManager() {
                     $ {Number(order.total_amount).toLocaleString("es-AR")}
                   </p>
                 </div>
+                {pendingByOrder[order.id] != null && (
+                  <AdminStatusBadge
+                    status={pendingByOrder[order.id] > 0 ? "pending_collect" : "pending_refund"}
+                    label={
+                      pendingByOrder[order.id] > 0
+                        ? `Cambio $ ${pendingByOrder[order.id].toLocaleString("es-AR")}`
+                        : `Cambio $ ${Math.abs(pendingByOrder[order.id]).toLocaleString("es-AR")}`
+                    }
+                  />
+                )}
                 <div className="flex flex-wrap items-center gap-2">
                   <AdminStatusBadge
                     status={order.payment_method || "transfer"}
@@ -378,7 +488,14 @@ export function OrdersManager() {
                       <p className="text-atto-secondary">{order.customer_email}</p>
                     </div>
                   </AdminTd>
-                  <AdminTd>$ {Number(order.total_amount).toLocaleString("es-AR")}</AdminTd>
+                  <AdminTd>
+                    $ {Number(order.total_amount).toLocaleString("es-AR")}
+                    {pendingByOrder[order.id] != null && (
+                      <p className="text-atto-secondary">
+                        Cambio {pendingByOrder[order.id] > 0 ? "a cobrar" : "a devolver"} $ {Math.abs(pendingByOrder[order.id]).toLocaleString("es-AR")}
+                      </p>
+                    )}
+                  </AdminTd>
                   <AdminTd>
                     <p>{orderPaymentLabel(order.payment_method, order.gift_card_amount)}</p>
                     {order.settlement_method && order.settlement_method !== order.payment_method && (
@@ -469,14 +586,42 @@ export function OrdersManager() {
 
               <div className="space-y-2 border border-outline-variant p-3">
                 <p className="font-technical-micro text-outline uppercase">Ítems</p>
-                {orderItems.map((item, i) => (
-                  <div key={i} className="flex justify-between gap-2">
-                    <span>
-                      {item.product_name} × {item.quantity}
-                    </span>
-                    <span>$ {Number(item.subtotal).toLocaleString("es-AR")}</span>
-                  </div>
-                ))}
+                {orderItems.map((item) => {
+                  const remaining = remainingQuantity(item.quantity, item.quantity_exchanged)
+                  const fullyExchanged = remaining < 1 && !item.source_exchange_id
+                  return (
+                    <div key={item.id} className="flex justify-between gap-2 items-start">
+                      <div>
+                        <span className={fullyExchanged ? "line-through text-atto-secondary" : ""}>
+                          {item.product_name} × {item.source_exchange_id ? item.quantity : remaining}
+                          {!item.source_exchange_id && item.quantity_exchanged
+                            ? ` (de ${item.quantity})`
+                            : ""}
+                        </span>
+                        {(item.variant_color || item.variant_size) && (
+                          <p className="text-atto-secondary">
+                            {item.variant_color || ""}
+                            {item.variant_color && item.variant_size ? " · " : ""}
+                            {item.variant_size ? `Talle ${item.variant_size}` : ""}
+                          </p>
+                        )}
+                        {item.source_exchange_id && (
+                          <p className="text-atto-secondary">Entró por cambio</p>
+                        )}
+                        {selectedOrder.status !== "cancelled" && remaining > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setExchangeItem(item)}
+                            className="font-technical-micro uppercase border-b border-black mt-1"
+                          >
+                            Cambiar
+                          </button>
+                        )}
+                      </div>
+                      <span>$ {Number(item.product_price * (item.source_exchange_id ? item.quantity : remaining)).toLocaleString("es-AR")}</span>
+                    </div>
+                  )
+                })}
                 <div className="flex justify-between border-t pt-2 font-bold">
                   <span>Envío</span>
                   <span>$ {Number(selectedOrder.shipping_cost || 0).toLocaleString("es-AR")}</span>
@@ -492,6 +637,73 @@ export function OrdersManager() {
                   <span>$ {Number(selectedOrder.total_amount).toLocaleString("es-AR")}</span>
                 </div>
               </div>
+
+              {exchanges.length > 0 && (
+                <div className="space-y-3 border border-outline-variant p-3">
+                  <p className="font-technical-micro text-outline uppercase">Cambios</p>
+                  {exchanges.map((ex) => (
+                    <div key={ex.id} className="space-y-2 border-t border-outline-variant pt-2 first:border-0 first:pt-0">
+                      <p>
+                        {ex.from_product_name}
+                        {ex.from_variant_size ? ` ${ex.from_variant_size}` : ""} → {ex.to_product_name}
+                        {ex.to_variant_size ? ` ${ex.to_variant_size}` : ""} × {ex.quantity}
+                      </p>
+                      <p className="text-atto-secondary">
+                        Pagó $ {Number(ex.credit_amount).toLocaleString("es-AR")} · nueva $ {Number(ex.charge_amount).toLocaleString("es-AR")}
+                        {ex.delta > 0.009
+                          ? ` · a cobrar $ ${Number(ex.delta).toLocaleString("es-AR")}`
+                          : ex.delta < -0.009
+                            ? ` · a devolver $ ${Math.abs(Number(ex.delta)).toLocaleString("es-AR")}`
+                            : " · parejo"}
+                      </p>
+                      <AdminStatusBadge
+                        status={ex.settlement_status}
+                        label={
+                          ex.settlement_status === "settled"
+                            ? `Cerrado · ${EXCHANGE_METHOD_LABELS[ex.settlement_method]}`
+                            : ex.settlement_status === "pending_collect"
+                              ? "Pendiente a cobrar"
+                              : "Pendiente a devolver"
+                        }
+                      />
+                      {ex.settlement_status !== "settled" && (
+                        <div className="space-y-2">
+                          <Select
+                            value={settleMethod}
+                            onValueChange={(v) => setSettleMethod(v as ExchangeSettlementMethod)}
+                          >
+                            <SelectTrigger className="rounded-none font-technical-data">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="cash">Efectivo</SelectItem>
+                              <SelectItem value="transfer">Transferencia</SelectItem>
+                              <SelectItem value="mercadopago">Mercado Pago</SelectItem>
+                              <SelectItem value="account_credit">Cuenta corriente</SelectItem>
+                              <SelectItem value="gift_card">Gift card</SelectItem>
+                            </SelectContent>
+                          </Select>
+                          {settleMethod === "gift_card" && (
+                            <Input
+                              placeholder="Código gift card"
+                              value={settleGiftCode}
+                              onChange={(e) => setSettleGiftCode(e.target.value)}
+                              className="rounded-none uppercase"
+                            />
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => settleExchange(ex.id)}
+                            className="border border-black px-3 py-2 font-label-caps"
+                          >
+                            Cerrar diferencia
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
 
               <div className="space-y-2 border border-outline-variant p-3">
                 <p className="font-technical-micro text-outline uppercase">Cobro</p>

@@ -8,6 +8,7 @@ import { TransferPaymentWizard } from "@/components/transfer-payment-wizard"
 import { transferCustomerNote } from "@/lib/bank-details"
 import { SHIPPING_LABEL } from "@/lib/brand"
 import { getSiteSettings } from "@/lib/site-settings"
+import { remainingQuantity } from "@/lib/exchanges"
 
 const STATUS_LABELS: Record<string, string> = {
   pending: "Pendiente",
@@ -165,19 +166,32 @@ export default async function PedidoDetallePage({ params }: { params: Promise<{ 
             <p className="font-technical-micro text-outline uppercase">Productos</p>
           </div>
           <div className="divide-y divide-outline-variant">
-            {orderItems?.map((item) => (
-              <div key={item.id} className="flex justify-between gap-4 px-5 py-3 font-technical-data">
-                <div>
-                  <p className="font-bold uppercase">{item.product_name}</p>
-                  <p className="text-atto-secondary mt-0.5">
-                    {item.quantity} × $ {Number(item.product_price).toLocaleString("es-AR")}
-                    {item.variant_color ? ` // ${item.variant_color}` : ""}
-                    {item.variant_size ? ` // Talle ${item.variant_size}` : ""}
-                  </p>
-                </div>
-                <p className="font-bold shrink-0">$ {Number(item.subtotal).toLocaleString("es-AR")}</p>
-              </div>
-            ))}
+            {orderItems
+              ?.filter((item) =>
+                item.source_exchange_id
+                  ? item.quantity > 0
+                  : remainingQuantity(item.quantity, item.quantity_exchanged) > 0
+              )
+              .map((item) => {
+                const qty = item.source_exchange_id
+                  ? item.quantity
+                  : remainingQuantity(item.quantity, item.quantity_exchanged)
+                return (
+                  <div key={item.id} className="flex justify-between gap-4 px-5 py-3 font-technical-data">
+                    <div>
+                      <p className="font-bold uppercase">{item.product_name}</p>
+                      <p className="text-atto-secondary mt-0.5">
+                        {qty} × $ {Number(item.product_price).toLocaleString("es-AR")}
+                        {item.variant_color ? ` // ${item.variant_color}` : ""}
+                        {item.variant_size ? ` // Talle ${item.variant_size}` : ""}
+                      </p>
+                    </div>
+                    <p className="font-bold shrink-0">
+                      $ {Number(item.product_price * qty).toLocaleString("es-AR")}
+                    </p>
+                  </div>
+                )
+              })}
           </div>
           <div className="flex justify-between px-5 py-4 border-t border-black font-label-caps">
             <span>Total</span>

@@ -130,6 +130,15 @@ export function addCreditCollection(
   addAmount(map, method, amount)
 }
 
+export function addCollectionAmount(
+  map: Map<string, number>,
+  method: string | null | undefined,
+  amount: number
+) {
+  const key = method && method in PAYMENT_METHOD_LABELS ? method : "unknown"
+  addAmount(map, key, amount)
+}
+
 export function sortedMoneyRows(map: Map<string, number>) {
   return Array.from(map.entries())
     .filter(([, amount]) => amount > 0)
