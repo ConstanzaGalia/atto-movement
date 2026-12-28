@@ -10,6 +10,8 @@ const VARIANTS: Record<string, string> = {
   paid: "border-black text-white bg-black",
   refunded: "border-outline text-atto-secondary bg-white",
   on_account: "border-black text-black bg-white",
+  pending_collect: "border-black text-black bg-surface-container-low",
+  pending_refund: "border-outline text-atto-secondary bg-white",
   active: "border-black text-white bg-black",
   inactive: "border-outline text-atto-secondary bg-surface-container-low",
   default: "border-outline-variant text-black bg-white",

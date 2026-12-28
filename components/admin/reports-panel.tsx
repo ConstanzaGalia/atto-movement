@@ -5,14 +5,17 @@ import { createClient } from "@/lib/supabase/client"
 import { Input } from "@/components/ui/input"
 import { AdminPageHeader, AdminKpiStrip, AdminDataTable, AdminTableHead, AdminTh, AdminTd } from "@/components/admin/ui"
 import {
+  addCollectionAmount,
   addCreditCollection,
   orderPaymentLabel,
   paymentMethodLabel,
   paymentStatusLabel,
+  roundMoney,
   sortedMoneyRows,
   splitOrderCollection,
   splitOrderSale,
 } from "@/lib/payments"
+import { remainingQuantity } from "@/lib/exchanges"
 
 type Order = {
   id: string
@@ -36,8 +39,19 @@ type CreditPayment = {
 type OrderItem = {
   product_name: string
   quantity: number
+  quantity_exchanged?: number | null
+  source_exchange_id?: string | null
+  product_price: number
   subtotal: number
   order_id: string
+}
+
+type ExchangeRow = {
+  delta: number
+  settlement_status: string
+  settlement_method: string
+  created_at: string
+  settled_at: string | null
 }
 
 function monthStart() {
@@ -57,6 +71,7 @@ export function ReportsPanel() {
   const [items, setItems] = useState<OrderItem[]>([])
   const [creditPayments, setCreditPayments] = useState<CreditPayment[]>([])
   const [collectedOrders, setCollectedOrders] = useState<Order[]>([])
+  const [exchanges, setExchanges] = useState<ExchangeRow[]>([])
 
   const load = async () => {
     const fromIso = new Date(from).toISOString()
@@ -75,7 +90,7 @@ export function ReportsPanel() {
     if (rows.length) {
       const { data: itemRows } = await supabase
         .from("order_items")
-        .select("product_name, quantity, subtotal, order_id")
+        .select("product_name, quantity, quantity_exchanged, source_exchange_id, product_price, subtotal, order_id")
         .in(
           "order_id",
           rows.map((o) => o.id)
@@ -107,6 +122,18 @@ export function ReportsPanel() {
       .gte("created_at", fromIso)
       .lte("created_at", toDate.toISOString())
     setCreditPayments((payments as CreditPayment[]) || [])
+
+    const { data: exchangeRows, error: exchangeError } = await supabase
+      .from("order_exchanges")
+      .select("delta, settlement_status, settlement_method, created_at, settled_at")
+      .eq("settlement_status", "settled")
+    const inRange = exchangeError
+      ? []
+      : ((exchangeRows as ExchangeRow[]) || []).filter((row) => {
+          const when = row.settled_at || row.created_at
+          return when >= fromIso && when <= toDate.toISOString()
+        })
+    setExchanges(inRange)
   }
 
   useEffect(() => {
@@ -127,21 +154,35 @@ export function ReportsPanel() {
     return sortedMoneyRows(map)
   }, [paidOrders])
 
+  const exchangeNet = useMemo(
+    () => exchanges.reduce((sum, row) => sum + Number(row.delta), 0),
+    [exchanges]
+  )
+
   const byCollection = useMemo(() => {
     const map = new Map<string, number>()
     for (const order of collectedOrders) splitOrderCollection(order, map)
     for (const payment of creditPayments) addCreditCollection(map, payment.payment_method, Number(payment.amount))
+    for (const row of exchanges) {
+      const amount = roundMoney(Number(row.delta))
+      if (amount <= 0) continue
+      addCollectionAmount(map, row.settlement_method, amount)
+    }
     return sortedMoneyRows(map)
-  }, [collectedOrders, creditPayments])
+  }, [collectedOrders, creditPayments, exchanges])
 
   const topProducts = useMemo(() => {
     const paidIds = new Set(paidOrders.map((o) => o.id))
     const map = new Map<string, { qty: number; total: number }>()
     for (const item of items) {
       if (!paidIds.has(item.order_id)) continue
+      const qty = item.source_exchange_id
+        ? item.quantity
+        : remainingQuantity(item.quantity, item.quantity_exchanged)
+      if (qty < 1) continue
       const cur = map.get(item.product_name) || { qty: 0, total: 0 }
-      cur.qty += item.quantity
-      cur.total += Number(item.subtotal)
+      cur.qty += qty
+      cur.total += roundMoney(Number(item.product_price) * qty)
       map.set(item.product_name, cur)
     }
     return Array.from(map.entries())
@@ -192,7 +233,7 @@ export function ReportsPanel() {
       <AdminPageHeader
         eyebrow="OPS // REPORTES"
         title="Reportes"
-        description="Ventas netas = pedidos pagados, sin cancelados. La gift card se parte del resto. Los pagos de cuenta corriente entran por el instrumento con el que se cobraron."
+        description="Ventas netas = pedidos pagados, sin cancelados. Los cambios de prenda entran aparte. La gift card se parte del resto."
         action={
           <button type="button" onClick={exportCsv} className="border border-black px-3 py-2 font-label-caps">
             Export CSV
@@ -215,11 +256,16 @@ export function ReportsPanel() {
       </div>
 
       <AdminKpiStrip
+        className="md:grid-cols-5"
         items={[
           { label: "Ventas netas", value: `$ ${netSales.toLocaleString("es-AR")}` },
           { label: "Pedidos pagos", value: String(paidOrders.length) },
           { label: "Ticket prom.", value: `$ ${Math.round(avgTicket).toLocaleString("es-AR")}` },
           { label: "Pedidos periodo", value: String(orders.length) },
+          {
+            label: "Ajustes por cambios",
+            value: `$ ${exchangeNet.toLocaleString("es-AR")}`,
+          },
         ]}
       />
 
