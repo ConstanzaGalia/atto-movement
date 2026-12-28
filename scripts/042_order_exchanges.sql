@@ -1,4 +1,5 @@
 -- Cambios de prenda: stock atómico, historial y qty restante al cancelar.
+-- Pegá el archivo completo en el SQL editor y dale Run (no un fragmento).
 
 ALTER TABLE order_items
   ADD COLUMN IF NOT EXISTS quantity_exchanged INTEGER NOT NULL DEFAULT 0;
@@ -72,7 +73,7 @@ RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
-AS $$
+AS $restore$
 DECLARE
   v_restored timestamptz;
   item record;
@@ -185,7 +186,7 @@ BEGIN
       updated_at = now()
   WHERE id = p_order_id;
 END;
-$$;
+$restore$;
 
 CREATE OR REPLACE FUNCTION exchange_order_item(payload jsonb)
 RETURNS jsonb
